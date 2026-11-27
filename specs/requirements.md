@@ -31,11 +31,13 @@ The system forecasts El Niño conditions, estimates the effect on crops in a cho
 
 ## 4. User Inputs
 
+- Year (optional)
 - Province in the Philippines
 - Crop (for example rice or corn)
-- Policy choices: irrigation support and crop switching (on or off), and optionally the pump share, switch share and irrigation gain (defaults 20%, 10% and +3.6 points)
+- Policy choices: irrigation support and crop switching (on or off)
+- Optional assumptions: the pump share, switch share and irrigation gain (defaults 20%, 10% and +3.6 points)
 
-The user does not pick the forecast date, horizon, or model. The system works those out. One exception: the forecast route takes an optional target year. A past year gives a hindcast (what the system would have forecast then, next to what happened), the current or next year gives the normal forecast, and a later year gives the historical average, labelled as an average, not a forecast. The system still picks the anchor month, horizon, and model. The Forecast page has an optional year box for it. Details are in `specs/layer1-forecast.md`, section 12. A second exception: the simulation may replay a named past El Niño (now only "El Niño 2015-16"), chosen by name, not by year. Details are in `specs/layer3-simulation.md`, section 11.
+The user does not pick the forecast date, horizon, or model. The system works those out. One exception: the optional year. The inputs are on one page, and the year drives all three layers. A past year gives a hindcast in all three layers (what the system would have forecast then; in Layer 1 it is shown next to what happened). The current or next year gives the live forecast. A later year gives the historical average in Layer 1 only, labelled as an average, not a forecast. Layers 2 and 3 show no result for it, and also none for years before 1997, because there is no crop data before then. The system still picks the anchor month, horizon, and model. Details are in `specs/layer1-forecast.md`, section 12, and `specs/frontend.md`, section 3. A second exception: the simulation may replay a named past El Niño (now only "El Niño 2015-16"), chosen by name, not by year. It stays on the page as a "Scenario" choice in the Simulation section, and it changes only the simulation; when it is chosen, the year does not apply to the simulation (decided 2026-11-27, because a chosen year never reaches 2016 Q1, the only red replay quarter). Details are in `specs/layer3-simulation.md`, section 11.
 
 ## 5. What the System Predicts
 
@@ -76,14 +78,14 @@ The API also returns whether an event is underway (true or false).
 ### Layer 3: Simulation outcome
 
 - Rule-based agents (farmers, local government) start from the Layer 2 results.
-- The user toggles policy choices and runs the simulation.
+- The simulation updates whenever an input changes (year, province, crop, policy choices or assumptions). There is no Run button.
 - Output: outcomes with and without intervention, side by side.
 - No machine learning in this layer.
 - Policies: irrigation support and crop switching only. Both act in every forecast quarter after the first, because the first quarter's crop is already planted. When both are on, irrigation goes first.
 - Units: yield only (% of normal and t/ha). No pesos.
 - About 100 farmer agents with a fixed random seed, so the same inputs give the same result.
 - API route: `GET /api/simulate`.
-- Replay (decided, planned): the user may replay a named past El Niño instead of the live forecast. Now only "El Niño 2015-16".
+- Replay: the user may replay a named past El Niño instead of the forecast. Now only "El Niño 2015-16". It is a "Scenario" choice in the Simulation section and affects only the simulation; the year does not apply to a replay.
 - Details are in `specs/layer3-simulation.md`.
 
 ## 6. Datasets and Algorithms
@@ -124,7 +126,7 @@ The buoy data ends in 1998, so it is useful for learning but does not count towa
 4. Layer 2: impact model and the rainfall-based land view map.
 5. Layer 3: rule-based simulation.
 6. React front end connected to the API.
-7. Presentation. Outline in `specs/presentation.md`.
+7. Presentation.
 
 ## 9. Open Items
 
@@ -133,3 +135,4 @@ The buoy data ends in 1998, so it is useful for learning but does not count towa
 - Layer 3 (details in `specs/layer3-simulation.md`): the policy list is decided (irrigation support and crop switching). The pump share (default 20%), switch share (default 10%) and irrigation gain (default +3.6 points, estimated from two strong El Niños, not statistically firm) are stated assumptions the user can change. The irrigated share rule and the crop gap table are decided. Policy timing (decided): policies act in every forecast quarter after the first. Also decided: a replay of "El Niño 2015-16" (planned, section 11 of that spec).
 - Layer 2 map upgrade (2026-11-26): decided: CHIRPS grid for municipal rainfall, the prediction view stays per province (only the three past-data views are municipal), and the normal period matches the existing CSV. Open: the cropland source. See `specs/layer2-impact.md`, section 10.
 - Layer 2 (details in `specs/layer2-impact.md`): no open items left for the built part. Decided: what the "normal year" map shows, how the Layer 1 forecast becomes Layer 2 inputs (observed ONI months where available, Layer 1 forecast otherwise), the lag (the yield model uses this and last quarter's inputs), the algorithms (XGBoost for rainfall, the departure line for yield) and the API routes (`GET /api/options`, `GET /api/map`, `GET /api/impact`).
+- One-page merge (decided 2026-11-27, planned, not built): all inputs on one page, and the year drives all three layers. Details in `specs/frontend.md`, section 3.

@@ -24,8 +24,8 @@ Required output: a functional application, source code, and a presentation.
 ## What the user inputs
 - The user picks a province in the Philippines, a crop, and policy choices (for example irrigation support, subsidy, crop switching).
 - The user does not pick the forecast date, horizon, or model. The system works those out.
-- Exception: the user may give an optional target year on the forecast. The system still picks the start month, the horizon, and the model.
-- Second exception: the simulation may replay a named past El Niño (only "El Niño 2015-16"), chosen by name, not by year.
+- Exception: the user may give an optional target year. It drives all three layers on one page (planned). The system still picks the start month, the horizon, and the model.
+- Second exception: the simulation may replay a named past El Niño (only "El Niño 2015-16"), chosen by name, not by year. It is a "Scenario" choice in the Simulation section and affects only the simulation; when chosen, the year does not apply to the simulation.
 
 ## Layers
 Details for each layer are in specs/requirements.md.

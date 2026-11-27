@@ -1,6 +1,6 @@
 # Layer 3 Spec: Policy Simulation
 
-**Status:** draft. The policies, units, agents, timing, the two policy shares and the irrigation gain (assumptions with defaults the user can change) are decided. The crop gap table (section 4) is approved. The irrigated share rule and the irrigation gain rules are decided. Policies act in every forecast quarter after the first (built). The replay of "El Niño 2015-16" is built in the back end; its front end is not built yet (section 11).
+**Status:** draft. The policies, units, agents, timing, the two policy shares and the irrigation gain (assumptions with defaults the user can change) are decided. The crop gap table (section 4) is approved. The irrigated share rule and the irrigation gain rules are decided. Policies act in every forecast quarter after the first (built). The replay of "El Niño 2015-16" is built in the back end and the front end (section 11).
 
 ## 1. Purpose
 
@@ -229,7 +229,9 @@ Built.
 - Policy timing (decided, built): the rule is "every forecast quarter after the first" (section 3).
 - Possible future work, not planned: a graded irrigation gain (option B) that also applies about +1 point in yellow quarters, based on the yellow gap in section 4. Decided not to build now, because the gap is only borderline firm and would change the average by about 0.07 points (section 9).
 
-## 11. Replay of a past El Niño (decided, status: back end and front end built)
+## 11. Replay of a past El Niño (decided, status: built)
+
+**Update 2026-11-27:** the replay stays on the page as the Simulation section's "Scenario" choice (user's decision). A chosen year (section 12) shows Q2 and Q3 of that year, so it never reaches 2016 Q1, the only red replay quarter. The replay changes only the simulation. When it is chosen, the page sends `event` and not `year`; `event` together with `year` gives 422.
 
 **What it is:** the user may pick a named past event instead of the live forecast. The only choice now is "El Niño 2015-16" (key `el_nino_2015_16`). It is not a free year. It is built so another event can be added later with one entry, but no other event is added now.
 
@@ -282,10 +284,29 @@ Built.
 
 "Without" and "With" are the average yield change % over all farmers. As expected, the policies change the result only in the red quarter (2016 Q1), by +0.3 points.
 
-**Front end (built):** the Simulation page gets a choice between the live forecast and "El Niño 2015-16". It shows the replay note clearly when replay is chosen.
+**Front end (built; kept in the one-page layout):** the Simulation section has a choice between the forecast (live or the chosen year) and "El Niño 2015-16". It shows the replay note clearly when replay is chosen, plus a line that the year input does not apply to the replay.
 
 **Risks and limits:**
 
 - It is circular for the gain: 2016 Q1 is one of the two quarters the +3.6 came from.
 - The 40% red cliff stays.
 - Only one quarter (2016 Q1) is red.
+
+## 12. Year input (decided 2026-11-27, planned, not built)
+
+Details of the shared helper and the hindcast cut are in `specs/layer2-impact.md` section 12.
+
+- **Parameter:** optional `year` (`ge=1960, le=2100`) on `GET /api/simulate`. No year gives the same result as today.
+- **Layer 2 input:** the same helper, `layer1_for_year`, and the same 422s: a climatology year, and a year before 1997 ("No crop data before 1997").
+- **Irrigated share in a hindcast:** `irrigated_share(up_to_year=year - 1)`, because that year's own area is not known in March.
+- **`event` with `year`:** 422. A named replay and a target year do not mix.
+- **No palay area:** `irrigated_share` raises a ValueError when no year has complete palay area. The route turns it into a 422, not a 500.
+- **Response:** `mode` is `forecast` or `hindcast` (the existing `replay` value stays for `event`).
+- **Page:** no Run button. The simulation reruns whenever any input changes (province, crop, year, both toggles, the three assumptions, the scenario). The replay choice stays (section 11); in replay mode the page sends `event` without `year`.
+- **Limitation:** the same as Layer 2 (`specs/layer2-impact.md` section 12). The rain and yield models saw the hindcast year in training, so only the Layer 1 part is a true hindcast.
+- **Tests** (`backend/tests/test_api_simulation.py`):
+  - `year` omitted gives today's result.
+  - A hindcast year gives quarters in that year.
+  - A climatology year and a year before 1997 give 422.
+  - `event` with `year` gives 422.
+  - `crop=Palay&year=1990` gives 422, not 500.

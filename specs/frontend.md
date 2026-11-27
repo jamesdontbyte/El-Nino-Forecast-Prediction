@@ -1,6 +1,6 @@
 # Front End Plan
 
-**Status:** built (sections 1 to 7 of `specs/tasks-frontend.md` are done). The map upgrade (section 8 there) is in progress.
+**Status:** built as three tabs (sections 1 to 7 of `specs/tasks-frontend.md` are done). The map upgrade (section 8 there) is in progress. The merge into one page is decided and planned (2026-11-27), not built yet. Sections 1 to 3 below describe the one-page plan; section 5 is the record of the first build.
 
 ## 1. Stack
 
@@ -9,7 +9,7 @@
 - **Map:** Leaflet with react-leaflet. Use react-leaflet v5 if the template gives React 19, v4 for React 18.
 - **Linter:** oxlint, which the Vite template ships instead of ESLint. Config in `.oxlintrc.json`, run with `npm run lint`.
 - **Look:** plain and simple. White cards on a light grey background, one blue accent, Tailwind's default classes.
-- **Routing:** none. Three tabs switched with `useState`.
+- **Routing:** none. One page, no tabs.
 - **Dev server:** the Vite proxy sends `/api` and `/health` to `http://127.0.0.1:8000`, so the back end needs no CORS setup. The port must match the one uvicorn runs on.
 - Rule from CLAUDE.md: React only sends inputs and shows results. No ML or data processing in the front end.
 
@@ -20,30 +20,37 @@ frontend/
   index.html, package.json, vite.config.ts, tsconfig*.json, .oxlintrc.json   (from the template)
   src/
     main.tsx                    mounts App, imports leaflet/dist/leaflet.css
-    App.tsx                     header, 3 tabs, shared province + crop choice, loads /api/options
+    App.tsx                     header, all inputs (year, province, crop, toggles, assumptions) and the shared state, loads /api/options
     index.css                   @import "tailwindcss";
     api.ts                      one fetch helper + one function per route
     types.ts                    TypeScript types for each JSON response
     colours.ts                  dryness colour hex values and labels, shared by the Impact cards and the map
-    pages/ForecastPage.tsx      Layer 1
-    pages/ImpactPage.tsx        Layer 2
-    pages/SimulationPage.tsx    Layer 3
-    components/ProvinceCropPicker.tsx   two dropdowns, used by Impact and Simulation
+    pages/ForecastPage.tsx      Layer 1 section (takes props)
+    pages/ImpactPage.tsx        Layer 2 section (takes props)
+    pages/SimulationPage.tsx    Layer 3 section (takes props)
+    components/ProvinceCropPicker.tsx   two dropdowns, now inside the inputs card in App
     components/DrynessMap.tsx           Leaflet map
     components/MunicipalLayer.tsx       the 1,642 municipal shapes, recoloured in place
 ```
 
-## 3. API calls per page
+## 3. One page: inputs and API calls (decided 2026-11-27, planned)
+
+The page runs top to bottom: inputs card, Forecast section, Impact section (cards and map), Simulation section. The Forecast, Impact and Simulation "pages" are sections that take props. App owns the state: `year` (the applied year, or null for live), `province`, `crop`, `irrigation`, `switching` and `assumptions`. Any input change updates all three sections.
 
 The fetch helper in `api.ts` throws the back end's `detail` text on any non-2xx response. Every page shows a loading message, and shows the error text in red (422 bad input, 503 model or data file missing). Query strings are built with `URLSearchParams`, because crop names have spaces (for example `Irrigated Palay`).
 
-### App
+### App (inputs card)
 - `GET /api/options` once: `{provinces, crops}` for the dropdowns.
-- The chosen province and crop live in App, so Impact and Simulation share them.
-- Nothing is chosen at start. The dropdowns show "Choose a province" and "Choose a crop" until the user picks.
+- Year form: a "Target year (optional)" number box (no min or max, and the form skips the browser's own checks, so the back end alone judges the year), a Show button (a form submit, so Enter works; disabled while the box is empty), and a "Live forecast" button that clears the year. The year is applied only on Show or Enter, so typing "2015" does not send 1, 20, 201. The page opens on the live forecast.
+- Province and crop dropdowns. Nothing is chosen at start. They show "Choose a province" and "Choose a crop" until the user picks. They apply at once.
+- Irrigation and switching checkboxes. They apply at once.
+- A collapsed `<details>` element "Assumptions" (native collapse) with three number inputs: `pump_share` (0 to 1, default 0.2), `switch_share` (0 to 1, default 0.1), `irrigation_gain` (0 to 10, default 3.6). They apply on blur or Enter, like the year, so typing "0.25" does not start four 4-second runs.
+- All requests fire at once. The chain Layer 1 -> Layer 2 -> Layer 3 lives in the back end: each Layer 2 and 3 route works out the Layer 1 forecast for the year itself. The page does not wait or keep extra state for it.
+- Year limits: for a far-future year (historical average only) or a year before 1997 (no crop data), Layers 2 and 3 show the back end's 422 text in grey (an expected message, not an error) while the Forecast section still shows its result.
+- Hindcast label on Impact and Simulation: "Hindcast for <year>", plus a limitation line: the rain and yield models were trained on all years, so a past-year impact looks better than a real forecast would have. Only Layer 1 is a true hindcast.
 
-### ForecastPage (Layer 1)
-- A card at the top: "Target year (optional)" number box (no min or max, and the form skips the browser's own checks, so the back end alone judges the year), a Show button (a form submit, so Enter works; disabled while the box is empty), and a "Live forecast" button that clears the year. The page opens on the live forecast. A request is sent only on Show. The card stays on screen during loading and errors; the loading or error text shows below it.
+### Forecast section (Layer 1)
+- It has no year form of its own. It gets `year` from App and fetches as before. The loading or error text shows in the section.
 - `api.ts`: `getForecast()` is unchanged for the live forecast. New `getForecastForYear(year)` calls `/api/forecast?year=` and returns `Forecast | Climatology`.
 - The front end never decides the mode and never hard-codes the year ranges (they move with the newest ONI month). It reads `mode` and `note` from the response.
 - Results are kept with the year they belong to, so an old result or error never shows next to a new year.
@@ -57,12 +64,12 @@ The fetch helper in `api.ts` throws the back end's `detail` text on any non-2xx 
 - When no event is underway, `duration_months` is null and `duration_open_ended` is false. Show "No event underway" instead of the duration.
   - If `start_month` and `strength` are not null in that case, they belong to a predicted event. Show them as "Predicted El Niño: starts <start_month>, <strength>". If they are null, no event is predicted.
 
-### ImpactPage (Layer 2)
+### Impact section (Layer 2)
 - Until both a province and a crop are chosen, the cards area shows "Choose a province and crop" and `/api/impact` is not called.
-- `GET /api/impact?province=&crop=` each time the choice changes. An ignore flag in the `useEffect` cleanup stops an older response from overwriting a newer one.
-- Two quarter cards (2026 Q4, 2027 Q1): `rain_pct`, `colour`, `yield_change_pct`, `normal_yield_t_per_ha` vs `predicted_yield_t_per_ha`. Show "not enough data" when `enough_data` is false.
-- Map: `GET /api/map` and `GET /api/shapes` once each, kept in state.
-  - Controls: quarter (2026 Q4 / 2027 Q1) and view (`prediction`, `normal`, `el_nino_2015_16`, `el_nino_2023_24`).
+- `GET /api/impact?province=&crop=&year=` each time an input changes (`year` left out when null). An ignore flag in the `useEffect` cleanup stops an older response from overwriting a newer one. The result key includes `year`, so an old year's result never shows as current.
+- Two quarter cards (2026 Q4 and 2027 Q1 for the live forecast; the quarters change with the year): `rain_pct`, `colour`, `yield_change_pct`, `normal_yield_t_per_ha` vs `predicted_yield_t_per_ha`. Show "not enough data" when `enough_data` is false.
+- Map: `GET /api/map?year=` and `GET /api/shapes`. `/api/shapes` is fetched once and kept in state. `DrynessMap` is rendered with `key={year ?? "live"}`, so a new year starts the component fresh: its fetch-once logic reruns with the year, and the chosen quarter and municipal data reset by themselves. `year` is also passed to `/api/municipal_map`. In a hindcast, the past-event views are labelled "observed" (for 2015 Q3 the 2015-16 view is what really happened).
+  - Controls: quarter (the two forecast quarters) and view (`prediction`, `normal`, `el_nino_2015_16`, `el_nino_2023_24`).
   - Colour each shape from a lookup `map_psgc -> colour` (green, yellow, red, grey). The map loads and is coloured even before a choice. The chosen province gets a thick outline once one is picked.
   - Colour names map to Tailwind's standard shades, written as hex because Leaflet needs colour values, not class names: green `#22c55e` (green-500), yellow `#facc15` (yellow-400), red `#dc2626` (red-600), grey `#9ca3af` (gray-400).
   - Tooltip: the name from the GeoJSON `adm2_en` (the API's `province` is `null` for the 6 no-crop shapes: the 4 NCR districts, City of Isabela and the Special Geographic Area) and `rain_pct`.
@@ -72,14 +79,19 @@ The fetch helper in `api.ts` throws the back end's `detail` text on any non-2xx 
   - **Map upgrade (2026-11-26; details in `specs/layer2-impact.md`, section 11):** built: picking a province zooms the map to it (`ZoomToProvince` in `DrynessMap.tsx`, using react-leaflet's `useMap` and `fitBounds`); no choice shows the whole country. Back-end routes built: `/api/municipal_shapes` and `/api/municipal_map` (details in `specs/layer2-impact.md`, section 11). Front end built: see section 7.
 - **OSM tiles:** an OpenStreetMap tile layer as the background, with the attribution "© OpenStreetMap contributors" linking to https://www.openstreetmap.org/copyright. The coloured provinces come from `/api/shapes`, not the tiles, so the map still works offline. Without internet, only the background is missing.
 
-### SimulationPage (Layer 3)
-- Checkboxes: `irrigation`, `switching`. Optional number inputs: `pump_share` (0 to 1, default 0.2), `switch_share` (0 to 1, default 0.1), `irrigation_gain` (0 to 10, default 3.6).
-- A **Run** button calls `GET /api/simulate?province=&crop=&irrigation=&switching=&...`. It is disabled until both a province and a crop are chosen. A run takes about 4 seconds, so show a loading message.
-- When the province or crop changes, clear the shown results. The user presses Run again, so old results never appear next to a different province.
+### Simulation section (Layer 3)
+- It has no checkboxes, number inputs or Run button. Those inputs live in App.
+- It keeps its "Scenario" select (decided 2026-11-27): "Live forecast or chosen year" (default) and each replay event from `/api/options` `replay_events` (now only "El Niño 2015-16"). The choice is local to this section and changes only the simulation. Why kept: a chosen year shows Q2 and Q3 of that year, so it never reaches 2016 Q1, the only red replay quarter, where the policies make a difference.
+- In replay mode the request sends `event` and leaves out `year` (the back end gives 422 for both). An amber notice box above the results shows the event label as a heading, the back end's `replay_note`, and one line: "The year input does not apply to the replay."
+- It runs in a `useEffect` with an ignore flag, keyed on province, crop, year, both toggles, the three shares and the scenario: `GET /api/simulate?province=&crop=&irrigation=&switching=&year=&...` (or `&event=` instead of `&year=`). Nothing is sent until both a province and a crop are chosen (it shows "Choose a province and crop"). A run takes about 4 seconds, so show a loading message. Each change still starts a run on the server; the ignore flag only stops old results from showing.
 - Per quarter, "without" and "with" side by side: `avg_yield_change_pct`, the `groups` table, `pumps_given`, `switched`, `notes`. Handle `enough_data` false.
 - `irrigated_share` can be null. Show it only when present.
-- Replay choice (built): a "Scenario" select with "Live forecast" (default) and each replay event; changing it clears the shown results. In replay mode an amber notice box above the results shows the event label as a heading and the back end's `replay_note`. This is a choice between the live forecast and "El Niño 2015-16" (`event` parameter, options from `/api/options` `replay_events`). When replay is chosen, show `replay_note` clearly. See `specs/layer3-simulation.md`, section 11.
+- Replay details: `specs/layer3-simulation.md`, section 11.
 - Bottom: the `assumptions` list and the `disclaimer`.
+
+### api.ts and types.ts
+- `getImpact`, `getMap`, `getMunicipalMap` and `getSimulation` take an optional `year`, left out of the URL when null.
+- `mode` (`forecast` or `hindcast`) is added to the `Impact` and `Simulation` types, so the page can label a hindcast.
 
 ## 4. Back-end addition: GET /api/shapes (built)
 
@@ -104,6 +116,16 @@ The map output has colours by `map_psgc` but no geometry. The 88 province shapes
 5. `/api/shapes` with its test, then DrynessMap.
 6. SimulationPage.
 7. Checks: `npx tsc -b`, `npm run lint`, `npm run build`, plus the back-end checks in CLAUDE.md.
+
+### Build order for the one-page merge (planned, 2026-11-27)
+
+1. `App.tsx` owns all state and the inputs card; remove the tabs.
+2. Turn the three pages into sections that take props. Forecast loses its year form, Impact loses its picker, Simulation loses its inputs and Run button but keeps its Scenario select.
+3. Impact: pass `year` to `getImpact` and add it to the result key.
+4. Simulation: a new `useEffect` with an ignore flag, keyed on all inputs.
+5. `DrynessMap`: `key={year ?? "live"}`, pass `year` to `getMap` and `getMunicipalMap`, label past-event views "observed" in a hindcast.
+6. `api.ts` and `types.ts`: optional `year`, and `mode`.
+7. Checks: `npx tsc -b`, `npm run lint`, `npm run build`, plus the back-end checks in CLAUDE.md. Then change each input once in the browser and confirm all three sections update.
 
 ## 7. Municipal map (built 2026-11-26, not yet clicked through in a browser)
 

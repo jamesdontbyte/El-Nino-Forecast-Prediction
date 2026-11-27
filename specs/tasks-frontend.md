@@ -63,3 +63,15 @@ Work top to bottom. Tick each box when done. Details are in specs/frontend.md.
 - [x] Labels: "Province prediction" view, "Province rainfall" and "Province estimate" on the Impact cards and the Simulation page, and the note on large percentages in dry quarters.
 - [x] Checks: type check, lint, build, ruff, pytest, /health. Routes checked through the Vite proxy.
 - [ ] Click-through in a browser (the browser extension was not connected): user checklist in the 2026-11-26 report.
+
+## 9. One page with a shared year (decided 2026-11-27, not built)
+- [ ] specs/frontend.md rewritten for one page (no tabs), the shared-state flow and the dropped controls.
+- [ ] src/types.ts: `mode` on `Impact` and `Simulation`. src/api.ts: optional `year` on `getImpact`, `getMap`, `getMunicipalMap`, `getSimulation`, left out of the URL when null.
+- [ ] App.tsx owns all state (`year`, `province`, `crop`, `irrigation`, `switching`, `assumptions`). Tabs removed. Order: inputs card, Forecast, Impact (cards and map), Simulation.
+- [ ] Inputs card: year form (Show / Enter applies, "Live forecast" clears), `ProvinceCropPicker`, the two checkboxes. The three assumptions in a collapsed `<details>`, applied on blur or Enter.
+- [ ] ForecastPage, ImpactPage, SimulationPage take props instead of owning inputs. The Impact result key includes `year`.
+- [ ] SimulationPage: remove the Run button, keep the Scenario select. New `useEffect` with an ignore flag, keyed on province, crop, year, both toggles, the three shares and the scenario. In replay mode send `event` without `year`, and add the line "The year input does not apply to the replay."
+- [ ] DrynessMap: `key={year ?? "live"}`, pass `year` to `getMap` and `getMunicipalMap`, label past-event views "observed" in a hindcast.
+- [ ] Layers 2 and 3 show the back end's 422 text in grey (not red) for a far-future year or a year before 1997.
+- [ ] Hindcast label on Impact and Simulation: "Hindcast for <year>" plus the limitation line.
+- [ ] Checks: `npx tsc -b`, `npm run lint`, `npm run build`, then a browser click-through.

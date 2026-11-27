@@ -24,12 +24,12 @@ Yield change is measured against that province's own normal, not against other p
 - `GET /api/options`: `provinces` and `crops`.
   - `provinces`: 80 crop province names from `province_lookup.csv` (merged provinces appear once). NCR, City of Isabela and the Special Geographic Area are not included because they have no crop data.
   - `crops`: Irrigated Palay, Rainfed Palay, Palay, White Corn, Yellow Corn, Corn.
-- `GET /api/map`: the map views from `map_output`: 2 forecast quarters x 4 views x 88 shapes. Each shape has `map_psgc`, `province`, `rain_pct` and `colour`.
+- `GET /api/map`: the map views from `map_output`: 2 forecast quarters x 4 views x 88 shapes. Each shape has `map_psgc`, `province`, `rain_pct` and `colour`. Optional `year` (section 12, planned).
 - `GET /api/shapes`: the 88 map shapes as one GeoJSON FeatureCollection, for the front-end map (`backend/app/layer2/shapes.py`).
   - Built from the 18 files in `data/raw/philippines/regions/medres/` on the first request, then kept in memory.
   - Each feature keeps only `map_psgc` (`adm2_psgc` padded to 10 digits, matching `/api/map`) and `name` (`adm2_en`).
   - Coordinates are rounded to 3 decimals (about 110 m). About 2.3 MB, or about 460 KB gzipped (`GZipMiddleware` in `backend/main.py`).
-- `GET /api/impact?province=...&crop=...`: the result for the chosen province and crop.
+- `GET /api/impact?province=...&crop=...`: the result for the chosen province and crop. Optional `year=` (section 12, planned, not built).
   - `province`, `crop`.
   - `models_used`: rain is xgboost, yield is departure_line.
   - `quarters`: one entry per forecast quarter, with `quarter` (for example "2026 Q4"), `oni`, `oni_prev`, `rain_pct` (predicted, 1 decimal), `colour`, `enough_data`, `yield_change_pct`, `normal_yield_t_per_ha` and `predicted_yield_t_per_ha`.
@@ -358,3 +358,25 @@ Three steps, each its own task, committed and pushed separately.
 - Large gaps (up to about 175 points) come from dry-season quarters with a tiny normal (2 to 21 mm in Q1 on the west coast of Luzon, for example Olongapo and Zambales towns): a few mm gives 200-400%. These are all green either way. `nearest` municipalities have a median gap of 4.7 points against 4.0 for `inside`, so the fallback is not worse.
 
 **Step 3, cropland mask (optional, later):** colour only farmland inside each municipality. The data source is not chosen. Only planned if steps 1 and 2 work.
+
+## 12. Year input (decided 2026-11-27, planned, not built)
+
+Why: the front end becomes one page with shared inputs, and the optional year must change Layers 2 and 3 as well as Layer 1 (`specs/frontend.md`).
+
+- **Parameter:** optional `year` query parameter (`ge=1960, le=2100`, the same range as `/api/forecast`) on `/api/impact`, `/api/map` and `/api/municipal_map`. No year gives the same result as today. No route is added or removed.
+- **Shared helper:** `layer1_for_year(year | None)` in `backend/app/api/forecast.py` returns `(table, forecast_series)`.
+  - No year, or a `forecast`-mode year: the full table and the live forecast, exactly as today.
+  - A `hindcast` year: the ONI table cut at `train.hindcast_anchor(year)` (the March anchor), plus the hindcast models (`forecast_from_bundle(..., hindcast_year=year)`).
+  - A `climatology` year: 422, "No forecast for <year> (only a historical average), so there is no crop impact or simulation."
+  - A year before 1997: 422, "No crop data before 1997". Crop data starts in 1987 and the normal yield needs the 10 years before, so earlier years would return all-null yields that look like a result. `/api/forecast` keeps its 1960 minimum.
+- **Why a March cut gives Q2 and Q3:** `combined_oni` and `forecast_quarters` treat the last month in the table as "now". The anchor is March and there are 6 leads (April to September). A table cut at March 2015 therefore gives the forecast quarters 2015 Q2 and 2015 Q3, both fully covered.
+- **Rain-leak fix:** `province_impact` (`backend/app/layer2/impact.py`) now keeps only the observed rain up to the last quarter in the (cut) table. Without it, 2015 Q3 would use the real 2015 Q2 rain instead of the predicted one. The live forecast is unchanged by this.
+- **Response:** `/api/impact` gains `mode` (`forecast` or `hindcast`) so the page can label it.
+- **Map in a hindcast:** the quarters follow the year. The past-event views are labelled "observed": for 2015 Q3, the 2015-16 view is what really happened.
+- **Limitation (decided, stated in specs and on the page):** the rain and yield models were trained on all years, including the hindcast year. A past-year impact therefore looks better than a real forecast would have. Only the Layer 1 part is a true hindcast.
+- **Tests** (in `backend/tests/test_api_layer2.py` and `test_api_municipal.py`):
+  - `year` omitted gives today's result.
+  - A hindcast year gives quarters in that year.
+  - A climatology year gives 422.
+  - A year before 1997 gives 422.
+  - A 2015 hindcast's Q3 uses the predicted Q2 rain, not the observed one.

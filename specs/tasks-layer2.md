@@ -41,3 +41,11 @@ Commit and push after each task.
 - [x] Step 2c: new routes `/api/municipal_shapes` and `/api/municipal_map`, with new tests (1,642 shapes, codes match). Existing routes and tests unchanged.
 - [x] Step 2d: front end colours municipalities, yield labelled "province estimate", card rain labelled "province rainfall" (browser click-through still to do by the user).
 - [ ] Step 3 (optional): cropland mask. Source to be decided.
+
+## Year input (specs/layer2-impact.md, section 12; decided 2026-11-27, not built)
+- [ ] `layer1_for_year` in backend/app/api/forecast.py: live forecast, hindcast cut, 422 for climatology years and for years before 1997. Refactor `hindcast()` to use it, keeping its `observed_oni` merge.
+- [ ] Rain-leak fix in `province_impact`: keep only observed rain up to the last quarter in the cut table.
+- [ ] `year` passed through `load_impact`, `load_map_views` and `load_municipal_map`.
+- [ ] Optional `year` (`ge=1960, le=2100`) on `/api/impact`, `/api/map`, `/api/municipal_map`. `mode` in the `/api/impact` response.
+- [ ] Tests in tests/test_api_layer2.py and tests/test_api_municipal.py: no year gives today's result, hindcast quarters are in that year, 422 for a climatology year and a year before 1997, 2015 Q3 uses the predicted Q2 rain.
+- [ ] Checks: ruff, pytest, /health, and the routes by hand (2015, 2040, 1980).
