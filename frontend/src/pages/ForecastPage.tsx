@@ -19,10 +19,12 @@ const monthNames = [
 ]
 const hindcastSuffix = ' (hindcast)'
 
-function ForecastPage() {
-  const [yearText, setYearText] = useState('')
-  // The year that was submitted; null means the live forecast. A request is sent only when it changes.
-  const [year, setYear] = useState<number | null>(null)
+interface Props {
+  year: number | null // the applied year from App; null means the live forecast
+  onHindcastYear: (year: number | null) => void // tells App which year came back as a hindcast, for the map
+}
+
+function ForecastPage({ year, onHindcastYear }: Props) {
   // Each result remembers the year it belongs to, so an old result or error never shows next to a new year.
   const [result, setResult] = useState<{ key: number | null; data?: Forecast | Climatology; error?: string } | null>(null)
   const current = result?.key === year ? result : null
@@ -32,51 +34,18 @@ function ForecastPage() {
     let ignore = false
     const request = year === null ? getForecast() : getForecastForYear(year)
     request
-      .then((data) => { if (!ignore) setResult({ key: year, data }) })
+      .then((data) => {
+        if (ignore) return
+        setResult({ key: year, data })
+        onHindcastYear(data.mode === 'hindcast' ? year : null)
+      })
       .catch((caught: Error) => { if (!ignore) setResult({ key: year, error: caught.message }) })
     return () => { ignore = true }
-  }, [year])
+  }, [year, onHindcastYear])
 
   const data = current?.data
   return (
     <div className="space-y-6">
-      {/* noValidate: the back end alone judges the year, so the browser must not block any value. */}
-      <form
-        noValidate
-        onSubmit={(event) => {
-          event.preventDefault()
-          // Sent as typed (even 1997.5), so the back end returns its own error text.
-          setYear(Number(yearText.trim()))
-        }}
-        className="rounded-lg bg-white p-6 shadow-sm"
-      >
-        <div className="flex flex-wrap items-end gap-4">
-          <label className="flex flex-col text-sm text-gray-500">
-            Target year (optional)
-            <input
-              type="number"
-              value={yearText}
-              onChange={(event) => setYearText(event.target.value)}
-              className="mt-1 w-40 rounded border px-3 py-2 text-base text-gray-900"
-            />
-          </label>
-          <button
-            type="submit"
-            disabled={yearText.trim() === ''}
-            className="rounded bg-blue-600 px-6 py-2 text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-gray-300"
-          >
-            Show
-          </button>
-          <button
-            type="button"
-            onClick={() => { setYearText(''); setYear(null) }}
-            className="rounded border px-6 py-2 hover:bg-gray-50"
-          >
-            Live forecast
-          </button>
-        </div>
-      </form>
-
       {current?.error && <p className="text-red-600">Could not load the forecast: {current.error}</p>}
       {!current && <p>Loading forecast...</p>}
       {data && (data.mode === 'climatology' ? <ClimatologyDetails climatology={data} /> : <ForecastDetails forecast={data} />)}

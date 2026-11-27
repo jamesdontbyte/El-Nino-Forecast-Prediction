@@ -40,19 +40,36 @@ export const getForecastForYear = (year: number) =>
   getJson<Forecast | Climatology>(
     `/api/forecast?${new URLSearchParams({ year: String(year) })}`,
   );
-export const getMap = () => getJson<MapQuarter[]>("/api/map");
+// A null year is left out of the URL, so the back end gives the live forecast.
+const yearParams = (year: number | null): Record<string, string> =>
+  year === null ? {} : { year: String(year) };
+
+// The two 422 texts the back end sends when Layers 2 and 3 have nothing for the chosen year
+// (backend/app/api/forecast.py). They are expected limits, so the page shows them in grey, not red.
+export const isYearLimit = (message: string) =>
+  message.startsWith("No forecast for ") ||
+  message.startsWith("No crop data before ");
+
+export const getMap = (year: number | null) =>
+  getJson<MapQuarter[]>(`/api/map?${new URLSearchParams(yearParams(year))}`);
 export const getShapes = () => getJson<Shapes>("/api/shapes");
 export const getMunicipalShapes = () =>
   getJson<MunicipalShapes>("/api/municipal_shapes");
 // URLSearchParams encodes the space in quarter labels such as "2026 Q4".
-export const getMunicipalMap = (quarter: string, view: MunicipalViewName) =>
+export const getMunicipalMap = (
+  quarter: string,
+  view: MunicipalViewName,
+  year: number | null,
+) =>
   getJson<MunicipalMap>(
-    `/api/municipal_map?${new URLSearchParams({ quarter, view })}`,
+    `/api/municipal_map?${new URLSearchParams({ quarter, view, ...yearParams(year) })}`,
   );
 
 // URLSearchParams encodes spaces in crop names such as "Irrigated Palay".
-export const getImpact = (province: string, crop: string) =>
-  getJson<Impact>(`/api/impact?${new URLSearchParams({ province, crop })}`);
+export const getImpact = (province: string, crop: string, year: number | null) =>
+  getJson<Impact>(
+    `/api/impact?${new URLSearchParams({ province, crop, ...yearParams(year) })}`,
+  );
 
 export interface SimulationInput {
   province: string;
@@ -63,7 +80,8 @@ export interface SimulationInput {
   pump_share?: number;
   switch_share?: number;
   irrigation_gain?: number;
-  event?: string; // a replay_events key; undefined means the live forecast
+  year?: number; // undefined means the live forecast
+  event?: string; // a replay_events key; the back end refuses event together with year
 }
 
 export function getSimulation(input: SimulationInput) {

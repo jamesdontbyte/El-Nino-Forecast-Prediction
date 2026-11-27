@@ -8,7 +8,7 @@ interface Props {
   onCropChange: (crop: string) => void
 }
 
-// Two dropdowns. The choice lives in App, so the Impact and Simulation tabs share it.
+// Two dropdowns in the inputs card. The choice lives in App, so the Impact and Simulation sections share it.
 function ProvinceCropPicker({ options, province, crop, onProvinceChange, onCropChange }: Props) {
   return (
     <div className="flex flex-wrap gap-4">

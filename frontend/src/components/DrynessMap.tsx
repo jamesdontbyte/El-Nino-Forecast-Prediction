@@ -1,7 +1,7 @@
 import { geoJSON, type Layer, type PathOptions } from 'leaflet'
 import { useEffect, useMemo, useState } from 'react'
 import { GeoJSON, MapContainer, TileLayer, useMap } from 'react-leaflet'
-import { getMap, getMunicipalMap, getMunicipalShapes, getShapes } from '../api'
+import { getMap, getMunicipalMap, getMunicipalShapes, getShapes, isYearLimit } from '../api'
 import { colourInfo } from '../colours'
 import type {
   Colour, MapQuarter, MapShape, MapViewName, MunicipalMap, MunicipalRow, MunicipalShapes, MunicipalViewName, Shapes,
@@ -34,8 +34,12 @@ function ZoomToProvince({ province, quarters, shapes }: { province: string; quar
   return null
 }
 
+// The past-event views; in a hindcast they show what really happened in the shown quarter.
+const pastEventViews: MapViewName[] = ['el_nino_2015_16', 'el_nino_2023_24']
+
 // The chosen province (a crop province name, '' if none) gets a thick outline.
-function DrynessMap({ province }: { province: string }) {
+// ImpactPage renders it with key={year}, so a new year also resets the chosen quarter, view and municipal data.
+function DrynessMap({ province, year, isHindcast }: { province: string; year: number | null; isHindcast: boolean }) {
   const [data, setData] = useState<{ quarters: MapQuarter[]; shapes: Shapes } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [quarterIndex, setQuarterIndex] = useState(0)
@@ -46,11 +50,11 @@ function DrynessMap({ province }: { province: string }) {
 
   useEffect(() => {
     let ignore = false // see App.tsx: stops a cancelled effect run from setting state
-    Promise.all([getMap(), getShapes()])
+    Promise.all([getMap(year), getShapes()])
       .then(([quarters, shapes]) => { if (!ignore) setData({ quarters, shapes }) })
       .catch((caught: Error) => { if (!ignore) setError(caught.message) })
     return () => { ignore = true }
-  }, [])
+  }, [year])
 
   // Every view except the prediction is per municipality.
   const isMunicipal = view !== 'prediction'
@@ -70,11 +74,11 @@ function DrynessMap({ province }: { province: string }) {
   useEffect(() => {
     if (!isMunicipal || !quarterLabel) return
     let ignore = false
-    getMunicipalMap(quarterLabel, view as MunicipalViewName)
+    getMunicipalMap(quarterLabel, view as MunicipalViewName, year)
       .then((map) => { if (!ignore) { setMunicipalMap(map); setMunicipalError(null) } })
       .catch((caught: Error) => { if (!ignore) setMunicipalError(caught.message) })
     return () => { ignore = true }
-  }, [isMunicipal, quarterLabel, view])
+  }, [isMunicipal, quarterLabel, view, year])
 
   // Stable between renders, so the municipal layer only recolours when new rows arrive.
   const municipalRows = useMemo(
@@ -86,7 +90,11 @@ function DrynessMap({ province }: { province: string }) {
     [data],
   )
 
-  if (error) return <p className="text-red-600">Could not load the map: {error}</p>
+  if (error) {
+    return isYearLimit(error)
+      ? <p className="text-gray-500">{error}</p>
+      : <p className="text-red-600">Could not load the map: {error}</p>
+  }
   if (!data) return <p>Loading map...</p>
 
   const quarter = data.quarters[quarterIndex]
@@ -142,11 +150,14 @@ function DrynessMap({ province }: { province: string }) {
             className="mt-1 rounded border bg-white px-3 py-2 text-base text-gray-900"
           >
             {(Object.keys(viewNames) as MapViewName[]).map((name) => {
-              const year = quarter.views[name].year
+              const viewYear = quarter.views[name].year
               return (
                 // A past event with no year for this quarter has no data, so it cannot be picked.
-                <option key={name} value={name} disabled={year === null}>
-                  {viewNames[name]} {year === null ? '(no data for this quarter)' : `(${year})`}
+                <option key={name} value={name} disabled={viewYear === null}>
+                  {viewNames[name]}{' '}
+                  {viewYear === null
+                    ? '(no data for this quarter)'
+                    : `(${viewYear}${isHindcast && pastEventViews.includes(name) ? ', observed' : ''})`}
                 </option>
               )
             })}

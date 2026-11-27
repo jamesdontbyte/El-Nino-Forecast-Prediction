@@ -71,6 +71,7 @@ export interface ImpactQuarter {
 export interface Impact {
   province: string;
   crop: string;
+  mode: "forecast" | "hindcast";
   models_used: { rain: string; yield: string };
   quarters: ImpactQuarter[];
 }
@@ -155,7 +156,7 @@ export interface SimulationQuarter {
 export interface Simulation {
   province: string;
   crop: string;
-  mode: "forecast" | "replay";
+  mode: "forecast" | "hindcast" | "replay";
   event: string | null; // the replayed event's label, null in forecast mode
   replay_note: string | null; // null in forecast mode
   policies: { irrigation: boolean; switching: boolean };

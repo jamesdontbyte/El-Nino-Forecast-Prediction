@@ -1,6 +1,6 @@
 # Front End Plan
 
-**Status:** built as three tabs (sections 1 to 7 of `specs/tasks-frontend.md` are done). The map upgrade (section 8 there) is in progress. The merge into one page is decided and planned (2026-11-27), not built yet. Sections 1 to 3 below describe the one-page plan; section 5 is the record of the first build.
+**Status:** first built as three tabs (sections 1 to 7 of `specs/tasks-frontend.md` are done). The map upgrade (section 8 there) is in progress. The merge into one page (2026-11-27) is built; type check, lint, build and a browser check (2026-11-27) pass. Sections 1 to 3 below describe the one page; section 5 is the record of the first build.
 
 ## 1. Stack
 
@@ -33,7 +33,7 @@ frontend/
     components/MunicipalLayer.tsx       the 1,642 municipal shapes, recoloured in place
 ```
 
-## 3. One page: inputs and API calls (decided 2026-11-27, planned)
+## 3. One page: inputs and API calls (decided 2026-11-27, built and checked in a browser)
 
 The page runs top to bottom: inputs card, Forecast section, Impact section (cards and map), Simulation section. The Forecast, Impact and Simulation "pages" are sections that take props. App owns the state: `year` (the applied year, or null for live), `province`, `crop`, `irrigation`, `switching` and `assumptions`. Any input change updates all three sections.
 
@@ -117,7 +117,7 @@ The map output has colours by `map_psgc` but no geometry. The 88 province shapes
 6. SimulationPage.
 7. Checks: `npx tsc -b`, `npm run lint`, `npm run build`, plus the back-end checks in CLAUDE.md.
 
-### Build order for the one-page merge (planned, 2026-11-27)
+### Build order for the one-page merge (2026-11-27, built and checked in a browser)
 
 1. `App.tsx` owns all state and the inputs card; remove the tabs.
 2. Turn the three pages into sections that take props. Forecast loses its year form, Impact loses its picker, Simulation loses its inputs and Run button but keeps its Scenario select.

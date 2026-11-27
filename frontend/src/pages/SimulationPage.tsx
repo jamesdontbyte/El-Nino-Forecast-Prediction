@@ -1,19 +1,11 @@
-import { useState, type ReactNode } from 'react'
-import { getSimulation } from '../api'
+import { useEffect, useState, type ReactNode } from 'react'
+import { getSimulation, isYearLimit, type SimulationInput } from '../api'
 import { colourInfo } from '../colours'
-import ProvinceCropPicker from '../components/ProvinceCropPicker'
 import type { Options, Simulation, SimulationOutcome, SimulationQuarter } from '../types'
+import { HindcastNote } from './ImpactPage'
 
 // "+1.2%" or "-4.5%", so a gain and a loss are easy to tell apart.
 const signedPercent = (value: number) => `${value > 0 ? '+' : ''}${value.toFixed(1)}%`
-
-// The three assumptions the user can change. Defaults and ranges match backend/app/api/simulation.py.
-const numberInputs = [
-  { name: 'pump_share', label: 'Pump share (0 to 1)', max: 1, step: 0.05, initial: '0.2' },
-  { name: 'switch_share', label: 'Switch share (0 to 1)', max: 1, step: 0.05, initial: '0.1' },
-  { name: 'irrigation_gain', label: 'Irrigation gain, points (0 to 10)', max: 10, step: 0.1, initial: '3.6' },
-] as const
-type NumberName = (typeof numberInputs)[number]['name']
 
 const assumptionNames: Record<string, string> = {
   farmers: 'Farmers simulated',
@@ -24,55 +16,42 @@ const assumptionNames: Record<string, string> = {
 
 interface Props {
   options: Options
-  province: string
+  province: string // '' means nothing chosen yet
   crop: string
-  onProvinceChange: (province: string) => void
-  onCropChange: (crop: string) => void
+  year: number | null // null means the live forecast
+  irrigation: boolean
+  switching: boolean
+  assumptions: Pick<SimulationInput, 'pump_share' | 'switch_share' | 'irrigation_gain'>
 }
 
-function SimulationPage({ options, province, crop, onProvinceChange, onCropChange }: Props) {
-  const [irrigation, setIrrigation] = useState(false)
-  const [switching, setSwitching] = useState(false)
-  // '' means the live forecast, otherwise a replay_events key.
+function SimulationPage({ options, province, crop, year, irrigation, switching, assumptions }: Props) {
+  // '' means the live forecast or the chosen year, otherwise a replay_events key. Local: it changes only the simulation.
   const [event, setEvent] = useState('')
-  // Kept as text, so the user can clear a box. An empty box is left out and the back end uses its default.
-  const [numbers, setNumbers] = useState<Record<NumberName, string>>(
-    () => Object.fromEntries(numberInputs.map((input) => [input.name, input.initial])) as Record<NumberName, string>,
-  )
-  const [running, setRunning] = useState(false)
-  // Each result remembers the choice it was run for. A result for another province or crop is not
-  // shown, which clears the results on a change without any extra state updates.
+  // Each result remembers the inputs it was run for, so an old result never shows as current.
   const [result, setResult] = useState<{ choice: string; simulation?: Simulation; error?: string } | null>(null)
 
   const chosen = province !== '' && crop !== ''
-  const choice = `${province}|${crop}|${event}`
+  // A replay sends no year (the back end refuses both), so changing the year does not rerun a replay.
+  const sentYear = event === '' ? year : null
+  const choice = JSON.stringify([province, crop, sentYear, irrigation, switching, assumptions, event])
   const current = result?.choice === choice ? result : null
 
-  const run = () => {
-    const optional = (name: NumberName) => (numbers[name].trim() === '' ? undefined : Number(numbers[name]))
-    setRunning(true)
+  useEffect(() => {
+    if (!chosen) return
+    // A run takes about 4 seconds and each change starts one; the flag only stops old results from showing.
+    let ignore = false
     getSimulation({
-      province, crop, irrigation, switching,
-      pump_share: optional('pump_share'),
-      switch_share: optional('switch_share'),
-      irrigation_gain: optional('irrigation_gain'),
+      province, crop, irrigation, switching, ...assumptions,
+      year: sentYear ?? undefined,
       event: event || undefined,
     })
-      .then((simulation) => setResult({ choice, simulation }))
-      .catch((caught: Error) => setResult({ choice, error: caught.message }))
-      .finally(() => setRunning(false))
-  }
+      .then((simulation) => { if (!ignore) setResult({ choice, simulation }) })
+      .catch((caught: Error) => { if (!ignore) setResult({ choice, error: caught.message }) })
+    return () => { ignore = true }
+  }, [chosen, choice, province, crop, sentYear, irrigation, switching, assumptions, event])
 
   return (
     <div className="space-y-6">
-      <ProvinceCropPicker
-        options={options}
-        province={province}
-        crop={crop}
-        onProvinceChange={onProvinceChange}
-        onCropChange={onCropChange}
-      />
-
       <section className="rounded-lg bg-white p-6 shadow-sm">
         <label className="flex flex-col text-sm text-gray-500">
           Scenario
@@ -81,65 +60,35 @@ function SimulationPage({ options, province, crop, onProvinceChange, onCropChang
             onChange={(change) => setEvent(change.target.value)}
             className="mt-1 w-64 rounded border px-3 py-2 text-base text-gray-900"
           >
-            <option value="">Live forecast</option>
+            <option value="">Live forecast or chosen year</option>
             {options.replay_events.map((replay) => (
               <option key={replay.key} value={replay.key}>Replay: {replay.label}</option>
             ))}
           </select>
         </label>
-        <h2 className="mt-4 text-lg font-semibold">Policies</h2>
-        <div className="mt-3 flex flex-wrap gap-6">
-          <label className="flex items-center gap-2">
-            <input type="checkbox" checked={irrigation} onChange={(event) => setIrrigation(event.target.checked)} />
-            Irrigation support (pumps for rainfed palay farmers)
-          </label>
-          <label className="flex items-center gap-2">
-            <input type="checkbox" checked={switching} onChange={(event) => setSwitching(event.target.checked)} />
-            Crop switching (rainfed palay to corn)
-          </label>
-        </div>
-        <div className="mt-4 flex flex-wrap gap-4">
-          {numberInputs.map((input) => (
-            <label key={input.name} className="flex flex-col text-sm text-gray-500">
-              {input.label}
-              <input
-                type="number"
-                min={0}
-                max={input.max}
-                step={input.step}
-                value={numbers[input.name]}
-                onChange={(event) => setNumbers({ ...numbers, [input.name]: event.target.value })}
-                className="mt-1 w-40 rounded border px-3 py-2 text-base text-gray-900"
-              />
-            </label>
-          ))}
-        </div>
-        <button
-          onClick={run}
-          disabled={!chosen || running}
-          className="mt-4 rounded bg-blue-600 px-6 py-2 text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-gray-300"
-        >
-          Run
-        </button>
-        {!chosen && <p className="mt-2 text-sm text-gray-500">Choose a province and crop to run the simulation.</p>}
       </section>
 
-      {running && <p>Running the simulation (this takes a few seconds)...</p>}
-      {!running && current?.error && <p className="text-red-600">Could not run the simulation: {current.error}</p>}
-      {!running && current?.simulation && <SimulationResults simulation={current.simulation} />}
+      {!chosen && <p>Choose a province and crop.</p>}
+      {chosen && !current && <p>Running the simulation (this takes a few seconds)...</p>}
+      {current?.error && (isYearLimit(current.error)
+        ? <p className="text-gray-500">{current.error}</p>
+        : <p className="text-red-600">Could not run the simulation: {current.error}</p>)}
+      {current?.simulation && <SimulationResults simulation={current.simulation} year={year} />}
     </div>
   )
 }
 
-export function SimulationResults({ simulation }: { simulation: Simulation }) {
+export function SimulationResults({ simulation, year }: { simulation: Simulation; year: number | null }) {
   return (
     <div className="space-y-6">
       {simulation.mode === 'replay' && (
         <section role="note" className="rounded-lg border-2 border-amber-400 bg-amber-50 p-6">
           <h2 className="text-xl font-semibold">Replay: {simulation.event}</h2>
           <p className="mt-2 font-medium text-amber-900">{simulation.replay_note}</p>
+          <p className="mt-2 text-amber-900">The year input does not apply to the replay.</p>
         </section>
       )}
+      {simulation.mode === 'hindcast' && <HindcastNote year={year} />}
       {simulation.irrigated_share !== null && (
         <p>Share of {simulation.province} palay farmland that is irrigated: {(simulation.irrigated_share * 100).toFixed(1)}%</p>
       )}
