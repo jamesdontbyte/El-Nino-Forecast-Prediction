@@ -372,7 +372,8 @@ Why: the front end becomes one page with shared inputs, and the optional year mu
 - **Why a March cut gives Q2 and Q3:** `combined_oni` and `forecast_quarters` treat the last month in the table as "now". The anchor is March and there are 6 leads (April to September). A table cut at March 2015 therefore gives the forecast quarters 2015 Q2 and 2015 Q3, both fully covered.
 - **Rain-leak fix:** `province_impact` (`backend/app/layer2/impact.py`) now keeps only the observed rain up to the last quarter in the (cut) table. Without it, 2015 Q3 would use the real 2015 Q2 rain instead of the predicted one. The live forecast is unchanged by this.
 - **Response:** `/api/impact` gains `mode` (`forecast` or `hindcast`) so the page can label it.
-- **Map in a hindcast:** the quarters follow the year. The past-event views are labelled "observed": for 2015 Q3, the 2015-16 view is what really happened.
+- **Map in a hindcast:** the quarters follow the year. The past-event views are labelled "observed", only when the mode is hindcast: for 2015 Q3, the 2015-16 view is what really happened.
+- **Normal year in a hindcast (decided 2026-11-27):** the `normal` view picks the latest neutral year from the cut table, so it is never after the anchor (for 2015 Q3 it is 2014).
 - **Limitation (decided, stated in specs and on the page):** the rain and yield models were trained on all years, including the hindcast year. A past-year impact therefore looks better than a real forecast would have. Only the Layer 1 part is a true hindcast.
 - **Tests** (in `backend/tests/test_api_layer2.py` and `test_api_municipal.py`):
   - `year` omitted gives today's result.
