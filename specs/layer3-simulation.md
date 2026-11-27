@@ -302,7 +302,7 @@ Details of the shared helper and the hindcast cut are in `specs/layer2-impact.md
 - **`event` with `year`:** 422. A named replay and a target year do not mix.
 - **No palay area:** `irrigated_share` raises a ValueError when no year has complete palay area. The route turns it into a 422, not a 500.
 - **Response:** `mode` is `forecast` or `hindcast` (the existing `replay` value stays for `event`).
-- **Page:** no Run button. The simulation reruns whenever any input changes (province, crop, year, both toggles, the three assumptions, the scenario). The replay choice stays (section 11); in replay mode the page sends `event` without `year`.
+- **Page:** no Run button. The simulation reruns whenever any input changes (province, crop, year, both toggles, the three assumptions, the scenario), except that a year change does not rerun it while the replay is chosen (the replay sends no year). The replay choice stays (section 11); in replay mode the page sends `event` without `year`.
 - **Limitation:** the same as Layer 2 (`specs/layer2-impact.md` section 12). The rain and yield models saw the hindcast year in training, so only the Layer 1 part is a true hindcast.
 - **Tests** (`backend/tests/test_api_simulation.py`):
   - `year` omitted gives today's result.

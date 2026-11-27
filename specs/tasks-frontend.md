@@ -70,8 +70,9 @@ Work top to bottom. Tick each box when done. Details are in specs/frontend.md.
 - [x] App.tsx owns all state (`year`, `province`, `crop`, `irrigation`, `switching`, `assumptions`). Tabs removed. Order: inputs card, Forecast, Impact (cards and map), Simulation.
 - [x] Inputs card: year form (Show / Enter applies, "Live forecast" clears), `ProvinceCropPicker`, the two checkboxes. The three assumptions in a collapsed `<details>`, applied on blur or Enter.
 - [x] ForecastPage, ImpactPage, SimulationPage take props instead of owning inputs. The Impact result key includes `year`.
-- [x] SimulationPage: remove the Run button, keep the Scenario select. New `useEffect` with an ignore flag, keyed on province, crop, year, both toggles, the three shares and the scenario. In replay mode send `event` without `year`, and add the line "The year input does not apply to the replay."
+- [x] SimulationPage: remove the Run button, keep the Scenario select. New `useEffect` with an ignore flag, keyed on province, crop, the year sent, both toggles, the three shares and the scenario. In replay mode send `event` without `year` (so a year change does not rerun a replay), and add the line "The year input does not apply to the replay."
 - [x] DrynessMap: `key={year ?? "live"}`, pass `year` to `getMap` and `getMunicipalMap`, label past-event views "observed" in a hindcast.
 - [x] Layers 2 and 3 show the back end's 422 text in grey (not red) for a far-future year or a year before 1997.
 - [x] Hindcast label on Impact and Simulation: "Hindcast for <year>" plus the limitation line.
 - [x] Checks: `npx tsc -b`, `npm run lint`, `npm run build` (all pass), then a browser click-through (done 2026-11-27: live, toggles, assumptions on blur, 2015 hindcast, 2040, 1990, 1900, replay with a year, municipal view).
+- [x] Review fixes (2026-11-27): the year-limit message shows once in Impact (map only); the 2027 Q1 caveat is hidden in a hindcast; the year is checked in the inputs card (1960 to 2100, whole number) with one short message and no request.

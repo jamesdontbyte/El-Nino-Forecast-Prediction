@@ -38,9 +38,8 @@ function ImpactPage({ province, crop, year, isHindcast }: Props) {
   return (
     <div className="space-y-6">
       {!chosen && <p>Choose a province and crop.</p>}
-      {chosen && error && (isYearLimit(error)
-        ? <p className="text-gray-500">{error}</p>
-        : <p className="text-red-600">Could not load the impact: {error}</p>)}
+      {/* A year-limit message is left to the map below, which always shows it, so it appears once. */}
+      {chosen && error && !isYearLimit(error) && <p className="text-red-600">Could not load the impact: {error}</p>}
       {chosen && !error && !impact && <p>Loading impact...</p>}
       {chosen && impact?.mode === 'hindcast' && <HindcastNote year={year} />}
       {chosen && impact && (

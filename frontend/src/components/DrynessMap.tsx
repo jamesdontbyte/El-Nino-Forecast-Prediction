@@ -221,8 +221,9 @@ function DrynessMap({ province, year, isHindcast }: { province: string; year: nu
       ) : (
         <p className="mt-3 text-sm text-gray-500">
           Province prediction: each province is coloured by its predicted rainfall. The colours show only the
-          central (most likely) forecast, not its uncertainty. The 2027 Q1 red count is likely exaggerated:
-          read it as "most provinces near or below the red line".
+          central (most likely) forecast, not its uncertainty.
+          {/* This caveat is about the live forecast's quarters, which a hindcast does not show. */}
+          {!isHindcast && ' The 2027 Q1 red count is likely exaggerated: read it as "most provinces near or below the red line".'}
         </p>
       )}
     </section>

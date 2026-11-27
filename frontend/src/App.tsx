@@ -22,6 +22,7 @@ function App() {
   const [yearText, setYearText] = useState("");
   // The applied year; null means the live forecast. It changes only on Show, Enter or "Live forecast".
   const [year, setYear] = useState<number | null>(null);
+  const [yearError, setYearError] = useState<string | null>(null);
   // The year whose forecast came back as a hindcast. /api/map has no mode, so the map learns it from here.
   const [hindcastYear, setHindcastYear] = useState<number | null>(null);
   // An empty string means nothing is chosen yet.
@@ -67,13 +68,19 @@ function App() {
       </header>
       <main className="mx-auto max-w-5xl space-y-10 p-6">
         <section className="space-y-4 rounded-lg bg-white p-6 shadow-sm">
-          {/* noValidate: the back end alone judges the year, so the browser must not block any value. */}
+          {/* noValidate: the year is checked below, so the browser's own pop-up does not appear. */}
           <form
             noValidate
             onSubmit={(event) => {
               event.preventDefault();
-              // Sent as typed (even 1997.5), so the back end returns its own error text.
-              setYear(Number(yearText.trim()));
+              const typedYear = Number(yearText.trim());
+              // Same range as the back end's year parameter, so a bad year sends no request at all.
+              if (!Number.isInteger(typedYear) || typedYear < 1960 || typedYear > 2100) {
+                setYearError("Enter a whole year from 1960 to 2100.");
+                return;
+              }
+              setYearError(null);
+              setYear(typedYear);
             }}
             className="flex flex-wrap items-end gap-4"
           >
@@ -82,7 +89,10 @@ function App() {
               <input
                 type="number"
                 value={yearText}
-                onChange={(event) => setYearText(event.target.value)}
+                onChange={(event) => {
+                  setYearText(event.target.value);
+                  setYearError(null);
+                }}
                 className="mt-1 w-40 rounded border px-3 py-2 text-base text-gray-900"
               />
             </label>
@@ -97,6 +107,7 @@ function App() {
               type="button"
               onClick={() => {
                 setYearText("");
+                setYearError(null);
                 setYear(null);
               }}
               className="rounded border px-6 py-2 hover:bg-gray-50"
@@ -104,6 +115,7 @@ function App() {
               Live forecast
             </button>
           </form>
+          {yearError && <p className="text-sm text-red-600">{yearError}</p>}
 
           {optionsError && (
             <p className="text-red-600">
