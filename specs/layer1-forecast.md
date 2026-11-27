@@ -256,6 +256,8 @@ Absent means the key is not in the response, so the existing front-end types and
 
 **Files:** `backend/app/api/forecast.py` (route, mode choice), `backend/app/layer1_forecast/outputs.py` (climatology rows), `backend/app/layer1_forecast/train.py` (hindcast models). Layer 2 and Layer 3 keep calling the forecast without `year`. The Forecast page has an optional year input (decided 2026-11-26, see `specs/frontend.md`). The hindcast response has no MAE for the year, so the page does not show one (React does no data processing).
 
+**Hindcast accuracy (added 2026-11-27):** `python -m app.layer1_forecast.hindcast_accuracy` (from backend/) scores the saved hindcast models for every year 1960 to 2025 through the same `forecast_from_bundle` path the route uses, and compares them with a baseline that predicts the March ONI for all six months. It writes MAE per year, per lead, overall, and the five worst years to `notebooks/hindcast_accuracy.md`. It reads the saved model only and never trains. First run: model MAE 0.282, baseline 0.525; the model is worse than the baseline in 15 of 66 years.
+
 **Done when:** each mode returns the fields above, the hindcast models never use data after their anchor month (checked by a test), the route without `year` returns the same result as before, and tests cover the year limits and the mode boundaries.
 
 ## 13. Part B: ERA5 Pacific Features
