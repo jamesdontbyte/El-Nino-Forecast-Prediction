@@ -8,7 +8,7 @@ from app.layer1_forecast import train as layer1_train
 from app.layer2 import shapes
 from app.layer2 import train as layer2_train
 from app.layer2.features import load_lookup
-from app.layer2.impact import CROP_TYPES, last_quarter_rain
+from app.layer2.impact import CROP_TYPES, last_quarter_rain, province_impact
 from main import app
 
 client = TestClient(app)
@@ -50,6 +50,46 @@ def test_last_quarter_rain_is_observed_if_present_else_predicted():
     assert last_quarter_rain(observed, predicted, 2027, 1) == 60.0  # Q4 2026 is only predicted
     with pytest.raises(ValueError):
         last_quarter_rain(observed, predicted, 2026, 3)
+
+
+class FixedRainModel:
+    def predict(self, rows):
+        return [70.0] * len(rows)
+
+
+class RecordingYieldModel:
+    def __init__(self):
+        self.inputs = []
+
+    def predict(self, inputs):
+        self.inputs.append(inputs.iloc[0].to_dict())
+        return [0.0]
+
+
+def test_hindcast_uses_predicted_not_observed_rain_after_the_cut():
+    # A table cut at March 2015, as in a 2015 hindcast. 2015 Q2 rain was really 999%, which must not leak.
+    enso = pd.DataFrame({"date": pd.date_range("2014-01-01", "2015-03-01", freq="MS"), "oni": 0.5})
+    forecast_series = [{"month": f"2015-{month:02d}", "oni": 1.0} for month in range(4, 10)]
+    rain = pd.DataFrame({"pcode": "P", "year": 2015, "quarter": [1, 2], "rain_pct_of_normal": [50.0, 999.0]})
+    crops = pd.DataFrame([{"crop_type": "Palay", "province": "A", "year": year, "quarter": quarter,
+                           "yield_t_per_ha": 4.0} for year in range(2005, 2015) for quarter in (2, 3)])
+    lookup = pd.DataFrame({"crop_name": ["A"], "rain_pcode": ["P"]})
+    yield_model = RecordingYieldModel()
+    entries = province_impact("A", "Palay", enso, forecast_series, rain, crops, lookup,
+                              FixedRainModel(), yield_model)
+    assert [entry["quarter"] for entry in entries] == ["2015 Q2", "2015 Q3"]
+    assert [inputs["rain_pct_prev"] for inputs in yield_model.inputs] == [50.0, 70.0]  # Q1 observed, Q2 predicted
+
+
+def test_year_outside_the_impact_range_is_422():
+    for year in [1980, 2040]:  # before crop data, and a climatology year
+        for path, params in [("/api/impact", {"province": "Antique", "crop": "Palay"}),
+                             ("/api/map", {}),
+                             ("/api/municipal_map", {"quarter": "2015 Q3", "view": "normal"})]:
+            response = client.get(path, params=params | {"year": year})
+            if response.status_code == 503:
+                pytest.skip(response.json()["detail"])
+            assert response.status_code == 422, (path, year)
 
 
 @pytest.fixture
@@ -115,3 +155,21 @@ def test_missing_shape_files_give_503(monkeypatch, tmp_path):
     response = client.get("/api/shapes")
     assert response.status_code == 503
     assert "data file is missing" in response.json()["detail"]
+
+
+def test_impact_year_omitted_is_forecast_and_past_year_is_hindcast(real_files):
+    params = {"province": "Antique", "crop": "Palay"}
+    response = client.get("/api/impact", params=params)
+    if response.status_code == 503:
+        pytest.skip(response.json()["detail"])
+    assert response.json()["mode"] == "forecast"
+    hindcast = client.get("/api/impact", params=params | {"year": 2015}).json()
+    assert hindcast["mode"] == "hindcast"
+    assert [q["quarter"] for q in hindcast["quarters"]] == ["2015 Q2", "2015 Q3"]
+
+
+def test_map_hindcast_year_gives_that_years_quarters(real_files):
+    response = client.get("/api/map", params={"year": 2015})
+    if response.status_code == 503:
+        pytest.skip(response.json()["detail"])
+    assert [quarter["quarter"] for quarter in response.json()] == ["2015 Q2", "2015 Q3"]

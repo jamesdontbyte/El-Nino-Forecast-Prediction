@@ -292,7 +292,7 @@ Built.
 - The 40% red cliff stays.
 - Only one quarter (2016 Q1) is red.
 
-## 12. Year input (decided 2026-11-27, planned, not built)
+## 12. Year input (decided 2026-11-27, back end built)
 
 Details of the shared helper and the hindcast cut are in `specs/layer2-impact.md` section 12.
 

@@ -1,5 +1,7 @@
 """GET /api/forecast: the El Nino forecast from the saved model (layer1 spec, sections 2 and 12).
 
+Also layer1_for_year: the forecast for an optional year, shared by the Layer 2 and 3 routes.
+
 The route never trains and never runs the ERA5 loader: it only reads era5_monthly.csv.
 Run `python -m app.layer1_forecast.train` from backend/ first.
 """
@@ -17,6 +19,9 @@ from app.layer1_forecast.outputs import (
 )
 
 router = APIRouter()
+
+# Crop data starts in 1987 and a normal yield needs the 10 years before, so earlier years have no impact.
+FIRST_CROP_IMPACT_YEAR = 1997
 
 
 def forecast_from_bundle(bundle: dict, table: pd.DataFrame, era5: pd.DataFrame | None = None,
@@ -74,15 +79,41 @@ def retrain_error(missing: str) -> HTTPException:
     )
 
 
+def cut_at_anchor(table: pd.DataFrame, year: int) -> pd.DataFrame:
+    """The ONI table as known at the year's hindcast anchor (March): later months are dropped."""
+    return table[table["date"] <= train.hindcast_anchor(year)]
+
+
 def hindcast(bundle: dict, table: pd.DataFrame, era5: pd.DataFrame | None, year: int) -> dict:
     """What the year's own model would have forecast at its anchor, next to the observed ONI."""
-    cut = table[table["date"] <= train.hindcast_anchor(year)]
-    result = forecast_from_bundle(bundle, cut, era5, hindcast_year=year)
+    result = forecast_from_bundle(bundle, cut_at_anchor(table, year), era5, hindcast_year=year)
     observed = dict(zip(table["date"].dt.strftime("%Y-%m"), table["oni"]))
     for month in result["forecast_series"]:
         oni = observed.get(month["month"])
         month["observed_oni"] = None if oni is None else round(oni, 2)
     return result
+
+
+def layer1_for_year(year: int | None = None) -> tuple[pd.DataFrame, list[dict], str]:
+    """The ONI table, forecast_series and mode that Layers 2 and 3 use (layer2 spec, section 12).
+
+    No year or a forecast-mode year: the full table and the live forecast. A hindcast year: the
+    table cut at its March anchor and that year's hindcast models. A climatology year or a year
+    before 1997 gives 422. Missing files raise FileNotFoundError for the caller's 503.
+    """
+    if year is not None and year < FIRST_CROP_IMPACT_YEAR:
+        raise HTTPException(status_code=422, detail=f"No crop data before {FIRST_CROP_IMPACT_YEAR}.")
+    table = models.load_enso_monthly()
+    mode = "forecast" if year is None else forecast_mode(year, table["date"].max())
+    if mode == "climatology":
+        raise HTTPException(status_code=422, detail=(
+            f"No forecast for {year} (only a historical average), so there is no crop impact or simulation."))
+    bundle = train.load_model(train.SAVED_MODELS_DIR)
+    era5 = models.load_era5_monthly()
+    if mode == "hindcast":
+        table = cut_at_anchor(table, year)
+        return table, forecast_from_bundle(bundle, table, era5, hindcast_year=year)["forecast_series"], mode
+    return table, forecast_from_bundle(bundle, table, era5)["forecast_series"], mode
 
 
 @router.get("/api/forecast")

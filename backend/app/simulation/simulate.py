@@ -19,11 +19,10 @@ import joblib
 import numpy as np
 import pandas as pd
 
-from app.api.forecast import forecast_from_bundle
+from app.api.forecast import layer1_for_year
 from app.data.load_crops import load_crops
 from app.data.load_rainfall import load_rainfall
-from app.layer1_forecast import train as layer1_train
-from app.layer1_forecast.models import load_enso_monthly, load_era5_monthly
+from app.layer1_forecast.models import load_enso_monthly
 from app.layer2 import train as layer2_train
 from app.layer2.features import load_lookup
 from app.layer2.impact import province_impact, replay_impact
@@ -71,6 +70,10 @@ def round_half_up(x: float) -> int:
     return math.floor(x + 0.5)
 
 
+class NoPalayArea(ValueError):
+    """No year with complete palay area. Its own class, so the route can answer 422 for only this."""
+
+
 def irrigated_share(crops: pd.DataFrame, province: str, up_to_year: int | None = None) -> tuple[float, int]:
     """Irrigated palay area / total palay area in the latest complete year, and that year.
 
@@ -89,7 +92,7 @@ def irrigated_share(crops: pd.DataFrame, province: str, up_to_year: int | None =
     complete = quarters_with_area.eq(4).all(axis=1) & (area.sum(axis=1) > 0)
     years = complete[complete].index
     if len(years) == 0:
-        raise ValueError(f"No year with palay area in all 4 quarters for {province}.")
+        raise NoPalayArea(f"No year with palay area in all 4 quarters for {province}.")
     year = int(years.max())
     return float(area.loc[year, IRRIGATED] / area.loc[year].sum()), year
 
@@ -237,33 +240,35 @@ def run(crop: str, impacts: dict, irrigated_share: float | None, irrigation: boo
 
 def simulate(province: str, crop: str, irrigation: bool, switching: bool,
              pump_share: float = PUMP_SHARE, switch_share: float = SWITCH_SHARE,
-             irrigation_gain: float = IRRIGATION_GAIN, event: str | None = None) -> dict:
+             irrigation_gain: float = IRRIGATION_GAIN, event: str | None = None,
+             year: int | None = None) -> dict:
     """Simulation for one province and crop from the saved models and data files (loaded once).
 
     With `event` (a REPLAY_EVENTS key) it replays that past El Nino from observed rain and ONI
-    instead of using the live forecast.
+    instead of using the live forecast. `year` is the optional target year (layer1_for_year);
+    the route never sends both.
     """
-    enso = load_enso_monthly()
     yield_model = joblib.load(layer2_train.SAVED_MODELS_DIR / layer2_train.YIELD_MODEL_FILE)["model"]
     rain, crops, lookup = load_rainfall(), load_crops(), load_lookup()
     crop_types = dict.fromkeys([crop, IRRIGATED, RAINFED, "Corn"])  # keeps order, drops duplicates
 
     if event is None:
-        forecast = forecast_from_bundle(layer1_train.load_model(layer1_train.SAVED_MODELS_DIR), enso,
-                                        load_era5_monthly())
+        enso, forecast_series, mode = layer1_for_year(year)
         rain_model = joblib.load(layer2_train.SAVED_MODELS_DIR / layer2_train.RAIN_MODEL_FILE)["model"]
-        impacts = {crop_type: province_impact(province, crop_type, enso, forecast["forecast_series"],
+        impacts = {crop_type: province_impact(province, crop_type, enso, forecast_series,
                                               rain, crops, lookup, rain_model, yield_model)
                    for crop_type in crop_types}
-        up_to_year = None
+        # A hindcast is made in March, when that year's own area is not known yet.
+        up_to_year = year - 1 if mode == "hindcast" else None
     else:
+        enso, mode = load_enso_monthly(), "replay"
         impacts = {crop_type: replay_impact(province, crop_type, event, enso, rain, crops, lookup, yield_model)
                    for crop_type in crop_types}
         up_to_year = max(PAST_EVENTS[event].values())
     share = irrigated_share(crops, province, up_to_year)[0] if crop == "Palay" else None
     return {
         "province": province,
-        "mode": "forecast" if event is None else "replay",
+        "mode": mode,
         "event": None if event is None else REPLAY_EVENTS[event],
         "replay_note": None if event is None else REPLAY_NOTE,
     } | run(crop, impacts, share, irrigation, switching, pump_share, switch_share, irrigation_gain)

@@ -20,6 +20,8 @@ ANTIQUE = {"province": "Antique", "crop": "Palay", "irrigation": True, "switchin
     {"irrigation_gain": 10.5},
     {"irrigation_gain": "nan"},
     {"event": "el_nino_1997_98"},
+    {"event": "el_nino_2015_16", "year": 2015},  # a replay and a year do not mix
+    {"year": 1959},
 ])
 def test_bad_input_is_422(bad):
     # Validation runs before any file is read, so this needs no saved models.
@@ -76,3 +78,18 @@ def test_default_shares_match_explicit_values(real_files):
 def test_batanes_irrigated_palay_has_no_results(real_files):
     result = get_ok({"province": "Batanes", "crop": "Irrigated Palay", "irrigation": True, "switching": True})
     assert all(not q["enough_data"] and q["with"] is None for q in result["quarters"])
+
+
+def test_year_omitted_is_forecast_and_past_year_is_hindcast(real_files):
+    assert get_ok(ANTIQUE)["mode"] == "forecast"
+    result = get_ok(ANTIQUE | {"year": 2015})
+    assert result["mode"] == "hindcast"
+    assert [q["quarter"] for q in result["quarters"]] == ["2015 Q2", "2015 Q3"]
+
+
+@pytest.mark.parametrize("year", [1990, 2040])  # before crop data, and a climatology year
+def test_year_without_crop_impact_is_422(real_files, year):
+    response = client.get("/api/simulate", params=ANTIQUE | {"year": year})
+    if response.status_code == 503:
+        pytest.skip(response.json()["detail"])
+    assert response.status_code == 422

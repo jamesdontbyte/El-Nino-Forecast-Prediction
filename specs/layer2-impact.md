@@ -359,12 +359,12 @@ Three steps, each its own task, committed and pushed separately.
 
 **Step 3, cropland mask (optional, later):** colour only farmland inside each municipality. The data source is not chosen. Only planned if steps 1 and 2 work.
 
-## 12. Year input (decided 2026-11-27, planned, not built)
+## 12. Year input (decided 2026-11-27, back end built)
 
 Why: the front end becomes one page with shared inputs, and the optional year must change Layers 2 and 3 as well as Layer 1 (`specs/frontend.md`).
 
 - **Parameter:** optional `year` query parameter (`ge=1960, le=2100`, the same range as `/api/forecast`) on `/api/impact`, `/api/map` and `/api/municipal_map`. No year gives the same result as today. No route is added or removed.
-- **Shared helper:** `layer1_for_year(year | None)` in `backend/app/api/forecast.py` returns `(table, forecast_series)`.
+- **Shared helper:** `layer1_for_year(year | None)` in `backend/app/api/forecast.py` returns `(table, forecast_series, mode)`; `mode` is `forecast` or `hindcast`.
   - No year, or a `forecast`-mode year: the full table and the live forecast, exactly as today.
   - A `hindcast` year: the ONI table cut at `train.hindcast_anchor(year)` (the March anchor), plus the hindcast models (`forecast_from_bundle(..., hindcast_year=year)`).
   - A `climatology` year: 422, "No forecast for <year> (only a historical average), so there is no crop impact or simulation."

@@ -13,11 +13,9 @@ Needs the saved models: python -m app.layer1_forecast.train and python -m app.la
 import joblib
 import pandas as pd
 
-from app.api.forecast import forecast_from_bundle
+from app.api.forecast import layer1_for_year
 from app.data.load_crops import load_crops
 from app.data.load_rainfall import load_rainfall
-from app.layer1_forecast import train as layer1_train
-from app.layer1_forecast.models import load_enso_monthly, load_era5_monthly
 from app.layer2 import train as layer2_train
 from app.layer2.features import (
     RAIN_TARGET,
@@ -117,11 +115,17 @@ def impact_entries(quarter_rows: pd.DataFrame, observed: pd.DataFrame, normals: 
 def province_impact(province: str, crop: str, enso: pd.DataFrame, forecast_series: list[dict],
                     rain: pd.DataFrame, crops: pd.DataFrame, lookup: pd.DataFrame,
                     rain_model, yield_model) -> list[dict]:
-    """One entry per forecast quarter for the chosen province and crop."""
+    """One entry per forecast quarter for the chosen province and crop.
+
+    Observed rain after the last quarter in `enso` is ignored, so a hindcast (a cut `enso`)
+    uses its predicted rain, not the rain that really fell later.
+    """
     pcode = crop_pcodes(lookup).set_index("crop_name").loc[province, "rain_pcode"]
     quarters = forecast_quarters(enso, combined_oni(enso, forecast_series))
     predicted = predicted_rain(quarters, [pcode], rain_model)
-    observed = rain[rain["pcode"] == pcode]
+    last = enso[["date", "oni"]].dropna()["date"].max()  # the same "now" as forecast_quarters
+    known = (rain["year"] < last.year) | ((rain["year"] == last.year) & (rain["quarter"] <= last.quarter))
+    observed = rain[(rain["pcode"] == pcode) & known]
     return impact_entries(predicted, observed, cell_normals(crops, province, crop, quarters), yield_model)
 
 
@@ -140,18 +144,20 @@ def replay_impact(province: str, crop: str, event: str, enso: pd.DataFrame, rain
     return impact_entries(rows, observed, cell_normals(crops, province, crop, quarters), yield_model)
 
 
-def load_impact(province: str, crop: str) -> dict:
-    """Impact for one province and crop from the saved models and the data files."""
-    enso = load_enso_monthly()
-    forecast = forecast_from_bundle(layer1_train.load_model(layer1_train.SAVED_MODELS_DIR), enso,
-                                    load_era5_monthly())
+def load_impact(province: str, crop: str, year: int | None = None) -> dict:
+    """Impact for one province and crop from the saved models and the data files.
+
+    `year` is the optional target year (layer1_for_year): a past year gives a hindcast.
+    """
+    enso, forecast_series, mode = layer1_for_year(year)
     rain_saved = joblib.load(layer2_train.SAVED_MODELS_DIR / layer2_train.RAIN_MODEL_FILE)
     yield_saved = joblib.load(layer2_train.SAVED_MODELS_DIR / layer2_train.YIELD_MODEL_FILE)
-    quarters = province_impact(province, crop, enso, forecast["forecast_series"], load_rainfall(),
+    quarters = province_impact(province, crop, enso, forecast_series, load_rainfall(),
                                load_crops(), load_lookup(), rain_saved["model"], yield_saved["model"])
     return {
         "province": province,
         "crop": crop,
+        "mode": mode,
         "models_used": {"rain": rain_saved["model_name"], "yield": yield_saved["model_name"]},
         "quarters": quarters,
     }

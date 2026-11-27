@@ -3,17 +3,21 @@
 - GET /api/options: the provinces, crops and replay events (Layer 3) the front end can offer.
 - GET /api/map: the dryness map views for every forecast quarter.
 - GET /api/impact?province=...&crop=...: rainfall and yield change for one province and crop.
+  The response's mode is "forecast" or "hindcast".
 - GET /api/shapes: the 88 map shapes as one GeoJSON FeatureCollection, built once and kept in memory.
 - GET /api/municipal_shapes: the 1,642 municipal shapes, built once and kept in memory.
 - GET /api/municipal_map?quarter=...&view=...: rain % and colour per municipality for one forecast
   quarter and one past-data view (normal, el_nino_2015_16, el_nino_2023_24). Needs
   `python -m app.layer2.municipal_rain` to have been run.
 
+/api/map, /api/impact and /api/municipal_map take an optional year (1960 to 2100), picked like
+/api/forecast: a past year gives a hindcast; a year after the forecast or before 1997 gives 422.
+
 The routes never train. Run `python -m app.layer1_forecast.train` and `python -m app.layer2.train`
 from backend/ first. Files are read on every request, so retrained models are used without a restart.
 """
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 
 from app.layer2 import municipal_map, shapes
 from app.layer2.features import load_lookup
@@ -41,9 +45,9 @@ def get_options() -> dict:
 
 
 @router.get("/api/map")
-def get_map() -> list[dict]:
+def get_map(year: int | None = Query(None, ge=1960, le=2100)) -> list[dict]:
     try:
-        return load_map_views()
+        return load_map_views(year)
     except FileNotFoundError as missing:
         raise missing_file(missing) from missing
 
@@ -65,9 +69,9 @@ def get_municipal_shapes() -> dict:
 
 
 @router.get("/api/municipal_map")
-def get_municipal_map(quarter: str, view: str) -> dict:
+def get_municipal_map(quarter: str, view: str, year: int | None = Query(None, ge=1960, le=2100)) -> dict:
     try:
-        return municipal_map.load_municipal_map(quarter, view)
+        return municipal_map.load_municipal_map(quarter, view, year)
     except municipal_map.BadMapRequest as bad_input:
         raise HTTPException(status_code=422, detail=str(bad_input)) from bad_input
     except FileNotFoundError as missing:
@@ -87,9 +91,9 @@ def check_province_and_crop(province: str, crop: str) -> None:
 
 
 @router.get("/api/impact")
-def get_impact(province: str, crop: str) -> dict:
+def get_impact(province: str, crop: str, year: int | None = Query(None, ge=1960, le=2100)) -> dict:
     check_province_and_crop(province, crop)
     try:
-        return load_impact(province, crop)
+        return load_impact(province, crop, year)
     except FileNotFoundError as missing:
         raise missing_file(missing) from missing

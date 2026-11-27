@@ -60,16 +60,17 @@ def municipal_rows(rain: pd.DataFrame, lookup: pd.DataFrame, year: int | None, q
     return result
 
 
-def load_municipal_map(quarter_label: str, view: str) -> dict:
+def load_municipal_map(quarter_label: str, view: str, year: int | None = None) -> dict:
     """Raises BadMapRequest for an unknown quarter or view (the route turns it into a 422)."""
     if view not in MUNICIPAL_VIEWS:
         raise BadMapRequest(f"Unknown municipal view: {view!r}. Choose one of {MUNICIPAL_VIEWS}. "
                          "The prediction view is per province: see /api/map.")
-    quarters = {entry["quarter"]: entry for entry in load_map_views()}
+    quarters = {entry["quarter"]: entry for entry in load_map_views(year)}
     if quarter_label not in quarters:
         raise BadMapRequest(f"Unknown quarter: {quarter_label!r}. Choose one of {list(quarters)}.")
-    year = quarters[quarter_label]["views"][view]["year"]
+    view_year = quarters[quarter_label]["views"][view]["year"]
     quarter = int(quarter_label.split("Q")[1])  # labels look like "2026 Q4"
-    return {"quarter": quarter_label, "view": view, "year": year,
+    return {"quarter": quarter_label, "view": view, "year": view_year,
             # The path is read at call time, so a test can point it elsewhere.
-            "municipalities": municipal_rows(load_municipal_rain(MUNICIPAL_RAIN_PATH), load_lookup(), year, quarter)}
+            "municipalities": municipal_rows(load_municipal_rain(MUNICIPAL_RAIN_PATH), load_lookup(),
+                                             view_year, quarter)}

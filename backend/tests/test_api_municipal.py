@@ -71,3 +71,10 @@ def test_municipal_shapes_and_map_match(real_files):
             assert set(rows) == set(codes)
             no_value = [code for code, row in rows.items() if row["rain_pct"] is None]
             assert no_value == [KALAYAAN] and rows[KALAYAAN]["colour"] == "grey"
+
+
+def test_hindcast_year_reaches_the_municipal_map(real_files):
+    params = {"quarter": "2015 Q3", "view": "el_nino_2015_16"}
+    assert client.get("/api/municipal_map", params=params).status_code == 422  # not a live forecast quarter
+    body = client.get("/api/municipal_map", params=params | {"year": 2015}).json()
+    assert body["year"] == 2015 and len(body["municipalities"]) == 1642

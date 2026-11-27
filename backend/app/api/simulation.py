@@ -3,7 +3,8 @@
 - GET /api/simulate?province=...&crop=...&irrigation=...&switching=...: the outcome without and
   with the chosen policies. pump_share, switch_share and irrigation_gain are optional assumptions.
   The optional event (a key from /api/options replay_events) replays a past El Nino instead of
-  the live forecast.
+  the live forecast. The optional year (1960 to 2100) picks the forecast like /api/forecast: a past
+  year gives a hindcast; a year after the forecast or before 1997 gives 422, and so does event with year.
 
 The route never trains. Run `python -m app.layer1_forecast.train` and `python -m app.layer2.train`
 from backend/ first. Files are read on every request, like the Layer 2 routes.
@@ -17,6 +18,7 @@ from app.simulation.simulate import (
     PUMP_SHARE,
     REPLAY_EVENTS,
     SWITCH_SHARE,
+    NoPalayArea,
     simulate,
 )
 
@@ -34,11 +36,17 @@ def get_simulation(
     switch_share: float = Query(SWITCH_SHARE, ge=0, le=1),
     irrigation_gain: float = Query(IRRIGATION_GAIN, ge=0, le=10),
     event: str | None = None,
+    year: int | None = Query(None, ge=1960, le=2100),
 ) -> dict:
     check_province_and_crop(province, crop)
     if event is not None and event not in REPLAY_EVENTS:
         raise HTTPException(status_code=422, detail=f"Unknown event: {event!r}. See /api/options replay_events.")
+    if event is not None and year is not None:
+        raise HTTPException(status_code=422, detail="Choose either a replay event or a year, not both.")
     try:
-        return simulate(province, crop, irrigation, switching, pump_share, switch_share, irrigation_gain, event)
+        return simulate(province, crop, irrigation, switching, pump_share, switch_share, irrigation_gain,
+                        event, year)
+    except NoPalayArea as no_area:
+        raise HTTPException(status_code=422, detail=str(no_area)) from no_area
     except FileNotFoundError as missing:
         raise missing_file(missing) from missing

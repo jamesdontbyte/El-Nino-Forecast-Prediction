@@ -45,9 +45,9 @@ Work top to bottom. Tick each box when done. Details are in specs/layer3-simulat
 - [x] Yellow-gap bootstrap in notebooks/06_crop_gap_check.py; numbers reported, no code change unless option B (graded irrigation gain) is approved.
 - [x] Checks (ruff, pytest, type check, lint, build, /health) and demo numbers in the spec: ruff clean, 176 passed, type check, lint and build pass, /health ok, replay route works and an unknown event gives 422.
 
-## 7. Year input (decided 2026-11-27, not built; see specs/layer3-simulation.md section 12)
-- [ ] `simulate(..., year=None)`: uses `layer1_for_year`; in a hindcast, `irrigated_share(up_to_year=year - 1)`.
-- [ ] Optional `year` (`ge=1960, le=2100`) on `/api/simulate`; `mode` in the response. `event` with `year` gives 422.
-- [ ] The route turns `irrigated_share`'s ValueError into a 422, not a 500.
-- [ ] Tests in tests/test_api_simulation.py: no year gives today's result, hindcast quarters are in that year, 422 for a climatology year, a year before 1997, and `event` with `year`, and `crop=Palay&year=1990` gives no 500.
-- [ ] Checks: ruff, pytest, /health.
+## 7. Year input (decided 2026-11-27, back end built; see specs/layer3-simulation.md section 12)
+- [x] `simulate(..., year=None)`: uses `layer1_for_year`; in a hindcast, `irrigated_share(up_to_year=year - 1)`.
+- [x] Optional `year` (`ge=1960, le=2100`) on `/api/simulate`; `mode` in the response. `event` with `year` gives 422.
+- [x] The route turns `irrigated_share`'s ValueError into a 422, not a 500.
+- [x] Tests in tests/test_api_simulation.py: no year gives today's result, hindcast quarters are in that year, 422 for a climatology year, a year before 1997, and `event` with `year`, and `crop=Palay&year=1990` gives no 500.
+- [x] Checks: ruff, pytest, /health.
