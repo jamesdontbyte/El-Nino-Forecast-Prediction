@@ -38,7 +38,7 @@ function SimulationPage({ options, province, crop, year, irrigation, switching, 
 
   useEffect(() => {
     if (!chosen) return
-    // A run takes about 4 seconds and each change starts one; the flag only stops old results from showing.
+    // A run takes about 1.5 seconds and each change starts one; the flag only stops old results from showing.
     let ignore = false
     getSimulation({
       province, crop, irrigation, switching, ...assumptions,

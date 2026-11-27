@@ -190,7 +190,7 @@ Start and duration are derived from the forecast ONI series using the label rule
 
 ## 11. Open Items
 
-- Part A (section 12): decided. Hindcast anchor March, years 1960 to 2100, the Forecast page has an optional year input (decided 2026-11-26, see `specs/frontend.md`).
+- Part A (section 12): decided. Hindcast anchor March, years 1960 to 2100, an optional year input (decided 2026-11-26; since 2026-11-27 it is in the shared inputs card of the one page, see `specs/frontend.md`).
 - Part B (section 13): confirm which ERA5 variables and box were actually requested, once the download finishes.
 
 ## 12. Part A: Optional Target Year
@@ -254,7 +254,7 @@ Absent means the key is not in the response, so the existing front-end types and
 
 **Code reuse:** `forecast_from_bundle` gets the ONI table and the models per lead as inputs, so the live forecast and the hindcast share one code path. Its callers (`api/forecast.py`, `layer2/impact.py`, `layer2/map_output.py`, `simulation/simulate.py`) keep the same result.
 
-**Files:** `backend/app/api/forecast.py` (route, mode choice), `backend/app/layer1_forecast/outputs.py` (climatology rows), `backend/app/layer1_forecast/train.py` (hindcast models). Layer 2 and Layer 3 called the forecast without `year` until 2026-11-27 (see the next paragraph). The Forecast page has an optional year input (decided 2026-11-26, see `specs/frontend.md`). The hindcast response has no MAE for the year, so the page does not show one (React does no data processing).
+**Files:** `backend/app/api/forecast.py` (route, mode choice), `backend/app/layer1_forecast/outputs.py` (climatology rows), `backend/app/layer1_forecast/train.py` (hindcast models). Layer 2 and Layer 3 called the forecast without `year` until 2026-11-27 (see the next paragraph). The year input is in the shared inputs card of the one page (since 2026-11-27, see `specs/frontend.md`); it drives the Forecast section and Layers 2 and 3. The hindcast response has no MAE for the year, so the page does not show one (React does no data processing).
 
 **Year also drives Layers 2 and 3 (decided 2026-11-27, planned, not built):** the same year now goes to `/api/impact`, `/api/map`, `/api/municipal_map` and `/api/simulate` through the helper `layer1_for_year` in `backend/app/api/forecast.py` (the table cut at the March anchor plus the hindcast models). `hindcast()` is refactored to use it, so the cut lives in one place. It keeps its `observed_oni` merge. `/api/forecast` keeps its 1960 minimum; the other routes need 1997 or later. Details: `specs/layer2-impact.md` section 12 and `specs/layer3-simulation.md` section 12.
 

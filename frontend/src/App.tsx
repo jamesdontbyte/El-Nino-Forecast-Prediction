@@ -51,7 +51,7 @@ function App() {
 
   const applyAssumption = (name: AssumptionName, text: string) => {
     const value = text.trim() === "" ? undefined : Number(text);
-    // Returning the same object when nothing changed means no new 4-second simulation run.
+    // Returning the same object when nothing changed means no new simulation run (about 1.5 seconds each).
     setAssumptions((previous) =>
       previous[name] === value ? previous : { ...previous, [name]: value },
     );

@@ -163,7 +163,7 @@ If the shares add up to more than 1, switching takes whoever is left (section 3)
 
 - `pump_share`, `switch_share` and `irrigation_gain` are optional (decided), with defaults 0.2, 0.1 and 3.6. The shares must be between 0 and 1, and the gain between 0 and 10, inclusive.
 - `irrigation` and `switching` are optional too and default to false (no policy).
-- Reads the saved models and data on every request and never trains, like the other routes. A request takes about 1.2 s.
+- Reads the saved models and data on every request and never trains, like the other routes. A request takes about 1.4 to 1.7 s (timed 2026-11-27 for Antique Palay with both policies: live, hindcast and replay).
 - The seed is fixed, so the same inputs (including the shares and the gain) always give the same output.
 - Errors:
   - 422 for an unknown province or crop (same as `/api/impact`, shared `check_province_and_crop` in `backend/app/api/layer2.py`).
