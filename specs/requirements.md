@@ -124,7 +124,7 @@ The buoy data ends in 1998, so it is useful for learning but does not count towa
 4. Layer 2: impact model and the rainfall-based land view map.
 5. Layer 3: rule-based simulation.
 6. React front end connected to the API.
-7. Presentation.
+7. Presentation. Outline in `specs/presentation.md`.
 
 ## 9. Open Items
 
