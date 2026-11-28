@@ -231,3 +231,31 @@ def test_last_year_baseline_takes_the_same_cell_a_year_before_and_drops_rows_wit
     result = with_last_year(rows, history, ["pcode", "quarter"], RAIN_TARGET)
     # B Q3 and C Q2 have no 2014 value for the same cell, so they are dropped.
     assert result[["pcode", "quarter", "last_year"]].values.tolist() == [["A", 2, 60.0], ["A", 3, 70.0]]
+
+
+def test_shortfall_is_zero_at_or_above_80_and_grows_below_it():
+    from app.layer2.yield_diagnostic import ShortfallLine
+
+    rows = pd.DataFrame({"rain_pct": [120.0, 80.0, 60.0], "rain_pct_prev": [30.0, 100.0, 80.0],
+                         "oni": 0.0, "oni_prev": 0.0})
+    inputs = ShortfallLine.inputs(rows)
+    assert inputs["shortfall"].tolist() == [0.0, 0.0, 20.0]
+    assert inputs["shortfall_prev"].tolist() == [50.0, 0.0, 0.0]
+
+
+class RowSpy:
+    """Stands in for a model and remembers the rows it was fitted on."""
+
+    def fit(self, rows, target):
+        self.rows = rows
+        return self
+
+
+def test_palay_split_fits_one_crop_only_on_its_rows_before_the_year():
+    from app.layer2.yield_diagnostic import fit_before
+
+    table = pd.DataFrame({"crop_type": ["Irrigated Palay", "Rainfed Palay"] * 4,
+                          "year": [2013, 2013, 2014, 2014, 2015, 2015, 2016, 2016], YIELD_TARGET: 0.0})
+    model = fit_before(table, 2015, RowSpy, "Irrigated Palay")
+    assert set(model.rows["crop_type"]) == {"Irrigated Palay"}
+    assert model.rows["year"].max() == 2014

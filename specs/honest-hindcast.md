@@ -1,6 +1,6 @@
 # Honest Hindcast for Layers 2 and 3
 
-**Status:** built 2026-11-28. Measured: train 29 s in total, 24 hindcast files of 8.4 MB, simulation 1.1 to 1.4 s. Results: `notebooks/layer2_hindcast_accuracy.md`. Tasks are in `specs/tasks-honest-hindcast.md`. Section 10 (baseline comparison) built 2026-11-28. Section 11 (yield diagnostic) approved, not built.
+**Status:** built 2026-11-28. Measured: train 29 s in total, 24 hindcast files of 8.4 MB, simulation 1.1 to 1.4 s. Results: `notebooks/layer2_hindcast_accuracy.md`. Tasks are in `specs/tasks-honest-hindcast.md`. Section 10 (baseline comparison) built 2026-11-28. Section 11 (yield diagnostic) built 2026-11-28.
 
 ## 1. Why
 
@@ -131,7 +131,7 @@ Added to the same script and report (`python -m app.layer2.hindcast_accuracy`, `
 - For rain, compare the model fed observed ONI with the model fed the Layer 1 forecast, to see how much of the loss in non-dry quarters comes from the ONI forecast.
 - The dry-group means are noisy: some years have 1 to 5 dry rows (for example 2008, 2011 to 2013), and each year counts once.
 
-## 11. Yield model diagnostic (approved 2026-11-28, not built)
+## 11. Yield model diagnostic (built 2026-11-28)
 
 Why: the yield model loses to "No change (0%)" in every group, including dry quarters (section 10). Goal: find out why with four simple experiments, report only. The production models, `models.py`, the saved files and the app are not changed. Output: `notebooks/yield_diagnostic.md` from `python -m app.layer2.yield_diagnostic`.
 
@@ -163,3 +163,12 @@ No tuning: fixed settings, as `DepartureLine` (LinearRegression without intercep
 **Tests:** the shortfall is 0 at or above 80 and grows below it; the palay split fits each crop only on its own rows up to Y-1.
 
 **Risks:** Q2-Q3 may hold little El Niño signal (the all-quarter table tests this). Dry rows are few in some years. If an experiment wins, adopting it is a separate, user-approved change, with the model choice made on the validation years (2009-2016), not the test years.
+
+**Result (built 2026-11-28, `notebooks/yield_diagnostic.md`):** no experiment beats 0% in any group. Best results are ties.
+
+- **Experiment 1 (observed rain):** still loses to 0% on all rows (-0.09 points, better in 8 of 24 years), and only ties on dry rows (-0.29, 10 of 22). Observed rain barely helps compared with predicted rain (+0.06 points). So the weak link is rain to yield, not the rain forecast. The same holds on all four quarters with observed inputs (-0.12, 8 of 24).
+- **Experiment 2 (by year):** the national actual yield change swings by year (+4 to +11 in 2002-2007, -10 in 2010), and the model's yearly means are much smaller and often of the wrong sign. In the El Niño quarters, the direction is right in 6 of 7 judged Q2-Q3 quarters with observed rain (4 of 7 with predicted rain), and in 11 of 18 on all quarters. The size is roughly right only in 2 of 7 and 4 of 18: the model predicts the right sign but far too small a drop (2010 Q1: -4.2 against -10.8). Several El Niño quarters had above-normal yields (2002 Q4, 2003 Q1, 2004 Q3-Q4), which no rain or ONI input can explain.
+- **Experiment 3 (rain shortfall):** loses to 0% everywhere (-0.23 to -0.37 points) and is no better than the current model (ties or losses).
+- **Experiment 4 (palay split):** Irrigated Palay with its own line beats the current pooled model on its rows in every group (+0.11 to +0.33 points, 15 to 20 years), but still only ties or loses to 0%. Rainfed Palay with its own line is worse than the pooled model and loses to 0% on dry rows (-0.56).
+
+**What this means:** the inputs (rain and ONI for this and last quarter) explain almost none of the province-level yield change. The error (about 12 points) is mostly year-wide swings and province noise that these inputs do not carry. Next steps are the user's decision; nothing was changed.
