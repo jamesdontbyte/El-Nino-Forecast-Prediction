@@ -173,7 +173,7 @@ No tuning: fixed settings, as `DepartureLine` (LinearRegression without intercep
 
 **What this means:** the inputs (rain and ONI for this and last quarter) explain almost none of the province-level yield change. The error (about 12 points) is mostly year-wide swings and province noise that these inputs do not carry. Next steps are the user's decision; nothing was changed.
 
-## 12. Second yield diagnostic (planned 2026-11-28, approved, not built)
+## 12. Second yield diagnostic (built 2026-11-28)
 
 Why: section 11 found that rain and ONI explain almost none of the province yield change, and that the national yearly mean swings a lot. Three report-only checks test where the remaining skill and the error come from. The production models, `features.normal_yield`, the saved files and the app are not changed. Output: `notebooks/yield_checks.md` from `python -m app.layer2.yield_checks`, a new script that reuses `year_rows` and `compare` from `yield_diagnostic.py`.
 
@@ -190,3 +190,12 @@ Why: section 11 found that rain and ONI explain almost none of the province yiel
 - Predicted rain rarely falls to 80% or less, so check 2 with predicted rain may flag few dry quarters.
 - The 5-year line is noisier than the 10-year line, so a lower bias may come with a larger spread.
 - Check 1 mixes provinces of different sizes with equal weight in the national mean.
+
+**Result (built 2026-11-28, `notebooks/yield_checks.md`):** none of the three checks finds skill that beats 0%.
+
+- **Check 1 (within-year skill):** even with the national mean per crop removed, the current model does not beat 0%: on main rows with predicted rain it loses (-0.02 points, 6 of 24 years) and on dry rows it ties (-0.04, 10 of 22); with observed rain it ties on all rows (-0.01, 11 of 24) and loses on dry rows (-0.11, 9 of 22). The correlation between the relative predicted and actual values is about 0 (-0.05 to +0.01). The all-crops mean gives the same picture. Removing the national mean lowers the 0% MAE only from 12.34 to 11.89 points, so most of the error is province-level variation within a year, not the national swing. Rain does not explain which provinces are hit harder.
+- **Check 2 (past dry quarters average):** loses to 0% everywhere. Predicted rain flags 2,237 rows dry (observed rain: 3,222), but only in 6 of 24 years (2010, 2015, 2016, 2019, 2020, 2024), so the observed-rain version is the main result: crop mean -0.07 points on all rows (6 of 24 years) and -0.31 on dry rows (6 of 22); the province mean is worse (-1.28 on dry rows). Past dry quarters did not average to a useful drop for later dry quarters.
+- **Check 3 (normal yield):** the early years are biased positive by the rule: with the 10-year normal, all 6 years 2002-2007 are above 0 (mean +7.52 points on all rows, against -0.39 for 2008-2025). The 5-year normal shrinks the gap from +7.91 to +2.25 points, but it is still biased by the rule, and its departures are larger in most later years (mean 0% MAE 12.28 against 12.16). The cause of the early bias is not known from this check.
+
+**What this means:** the province-level yield change is mostly noise that rain and ONI do not explain, both at the national level and between provinces. The 10-year normal also adds a positive bias in 2002-2007. Next steps are the user's decision; nothing was changed.
+

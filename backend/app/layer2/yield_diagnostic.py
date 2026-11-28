@@ -101,7 +101,7 @@ def year_rows(year: int, tables: dict) -> tuple[pd.DataFrame, pd.DataFrame]:
     main = main.merge(observed, on=CELL, how="left", validate="one_to_one")
     # Observed rain, the same hindcast ONI.
     main_observed = main.assign(rain_pct=main["obs_rain"], rain_pct_prev=main["obs_rain_prev"])
-    main = main.assign(dry=main["obs_rain"] <= YELLOW_MAX)
+    main = main.assign(dry=main["obs_rain"] <= YELLOW_MAX, pred_dry=main["rain_pct"] <= YELLOW_MAX)
 
     every = yield_table[yield_table["year"] == year].copy()  # observed rain and observed ONI
     every["dry"] = every["rain_pct"] <= YELLOW_MAX
@@ -122,7 +122,7 @@ def year_rows(year: int, tables: dict) -> tuple[pd.DataFrame, pd.DataFrame]:
     for frame in [main, every]:
         frame["zero"] = YIELD_REFERENCE
     keep = CELL + ["dry", YIELD_TARGET, "zero"]
-    main = main[keep + [f"{m}_{f}" for m in ["current", "shortfall", "split"] for f in ["pred", "obs"]]]
+    main = main[keep + ["pred_dry"] + [f"{m}_{f}" for m in ["current", "shortfall", "split"] for f in ["pred", "obs"]]]
     every = every[keep + ["current_obs", "shortfall_obs", "split_obs"]]
     return main, every
 

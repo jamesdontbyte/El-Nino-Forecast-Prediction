@@ -259,3 +259,39 @@ def test_palay_split_fits_one_crop_only_on_its_rows_before_the_year():
     model = fit_before(table, 2015, RowSpy, "Irrigated Palay")
     assert set(model.rows["crop_type"]) == {"Irrigated Palay"}
     assert model.rows["year"].max() == 2014
+
+
+def test_relative_values_have_mean_zero_in_each_crop_year_and_quarter():
+    from app.layer2.yield_checks import relative
+
+    frame = pd.DataFrame({"crop_type": ["Corn", "Corn", "Palay", "Palay"], "year": 2015, "quarter": 2,
+                          YIELD_TARGET: [-10.0, 0.0, 4.0, 8.0]})
+    out = relative(frame, [YIELD_TARGET], ["crop_type", "year", "quarter"])
+    assert out[YIELD_TARGET].tolist() == [-5.0, 5.0, -2.0, 2.0]
+
+
+def test_past_dry_average_uses_dry_rows_before_the_year_and_falls_back_below_five():
+    from app.layer2.yield_checks import dry_average, past_dry_means
+
+    # Province A: 5 dry quarters before 2015 (mean -10); B: 1 (-40); one 2015 row and one wet row must be ignored.
+    table = pd.DataFrame({
+        "crop_type": "Corn", "province": ["A"] * 5 + ["B", "A", "B"],
+        "year": [2010, 2011, 2012, 2013, 2014, 2014, 2015, 2013],
+        "rain_pct": [70.0] * 7 + [120.0], YIELD_TARGET: [-10.0] * 5 + [-40.0, -99.0, 50.0]})
+    by_crop, by_province = past_dry_means(table, 2015)
+    assert by_crop["Corn"] == -15.0  # (5 * -10 + -40) / 6
+    assert list(by_province.index) == [("Corn", "A")]
+    rows = pd.DataFrame({"crop_type": "Corn", "province": ["A", "B", "A"]})
+    flagged = pd.Series([True, True, False])
+    assert dry_average(rows, flagged, by_crop, by_province).tolist() == [-10.0, -15.0, 0.0]
+    assert dry_average(rows, flagged, by_crop).tolist() == [-15.0, -15.0, 0.0]
+
+
+def test_five_year_normal_is_exact_on_a_straight_line_and_uses_only_the_five_years_before():
+    from app.layer2.yield_checks import normal_yield_window
+
+    crops = pd.DataFrame({"crop_type": "Corn", "province": "A", "quarter": 1, "year": range(2000, 2008),
+                          "yield_t_per_ha": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 100.0]})
+    normals = normal_yield_window(crops, 5)
+    assert normals.iloc[:5].isna().all()  # fewer than 5 years before
+    assert normals.iloc[5:].tolist() == pytest.approx([6.0, 7.0, 8.0])  # 2007's own 100 is not used
