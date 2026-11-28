@@ -1,6 +1,6 @@
 # Tasks: Honest Hindcast for Layers 2 and 3
 
-**Status:** all eight tasks built 2026-11-28. Plan: `specs/honest-hindcast.md`.
+**Status:** tasks 1-8 built 2026-11-28; tasks 9-10 planned, not started. Plan: `specs/honest-hindcast.md`.
 
 After each task: ruff and pytest from `backend/`, the front-end type check, lint and build, start the server and confirm `/health` is ok. Report any failing check. Then commit.
 
@@ -12,3 +12,5 @@ After each task: ruff and pytest from `backend/`, the front-end type check, lint
 6. **Baseline comparison (built 2026-11-28).** Split into all, dry and other rows. Plan: `specs/honest-hindcast.md` section 10. Add the yield baselines (No change, Last year) and the rain baselines (Normal, Last year) to `python -m app.layer2.hindcast_accuracy`, scored on the same rows as the new models, with a plain verdict per baseline. Test the Last year baseline on a hand-made table. Do not change the models.
 7. **Diagnostic plan (built 2026-11-28).** Section 11 of `specs/honest-hindcast.md`.
 8. **Yield diagnostic (built 2026-11-28).** `python -m app.layer2.yield_diagnostic` writes `notebooks/yield_diagnostic.md` with the four experiments, the win/tie/loss rule, years won, mean and median yearly difference. Tests for the shortfall input and the palay split. Record the results in section 11. No model or app change.
+9. **Second diagnostic plan.** Section 12 of `specs/honest-hindcast.md`.
+10. **Second yield diagnostic.** `python -m app.layer2.yield_checks` writes `notebooks/yield_checks.md` with the within-year skill, the past dry quarters average and the normal-yield check, using the section 11 rows, groups and win/tie/loss rule. Tests as in section 12. Record the results in section 12. No model, `features.normal_yield` or app change.
