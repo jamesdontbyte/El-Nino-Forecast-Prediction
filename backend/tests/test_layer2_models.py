@@ -205,3 +205,17 @@ def test_hindcast_fit_for_a_year_sees_no_row_from_that_year_or_later(monkeypatch
         assert bundle["training"]["trained_up_to"] == year - 1
     assert hindcast[2002]["training"] == {"trained_up_to": 2001, "rain_years": "1981 to 2001",
                                           "yield_years": "1997 to 2001", "yield_training_years": 5}
+
+
+def test_app_yield_inputs_use_predicted_rain_and_observed_last_quarter_when_known():
+    from app.layer2.hindcast_accuracy import app_yield_inputs
+
+    yield_rows = pd.DataFrame({"pcode": "A", "year": 2015, "quarter": [2, 3], "crop_type": "Palay",
+                               "rain_pct": [-1.0, -1.0], "rain_pct_prev": [90.0, -1.0],  # 90: observed Q1
+                               "oni": [9.0, 9.0], "oni_prev": [9.0, 9.0], YIELD_TARGET: [1.0, 2.0]})
+    predicted = pd.DataFrame({"pcode": "A", "year": 2015, "quarter": [2, 3], "oni": [0.8, 1.0],
+                              "oni_prev": [0.6, 0.8], "rain_pct": [70.0, 60.0]})
+    rows = app_yield_inputs(yield_rows, predicted).set_index("quarter")
+    assert rows["rain_pct"].tolist() == [70.0, 60.0]
+    assert rows["rain_pct_prev"].tolist() == [90.0, 70.0]  # Q2 keeps observed Q1, Q3 uses predicted Q2
+    assert rows["oni"].tolist() == [0.8, 1.0]  # the forecast ONI, not the observed one
