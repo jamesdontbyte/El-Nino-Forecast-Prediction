@@ -1,6 +1,6 @@
 # Honest Hindcast for Layers 2 and 3
 
-**Status:** built 2026-11-28. Measured: train 29 s in total, 24 hindcast files of 8.4 MB, simulation 1.1 to 1.4 s. Results: `notebooks/layer2_hindcast_accuracy.md`. Tasks are in `specs/tasks-honest-hindcast.md`. Section 10 (baseline comparison) built 2026-11-28.
+**Status:** built 2026-11-28. Measured: train 29 s in total, 24 hindcast files of 8.4 MB, simulation 1.1 to 1.4 s. Results: `notebooks/layer2_hindcast_accuracy.md`. Tasks are in `specs/tasks-honest-hindcast.md`. Section 10 (baseline comparison) built 2026-11-28. Section 11 (yield diagnostic) approved, not built.
 
 ## 1. Why
 
@@ -130,3 +130,36 @@ Added to the same script and report (`python -m app.layer2.hindcast_accuracy`, `
 - Score the yield model with observed rain too. If it still loses to 0%, the weak link is rain-to-yield, not the rain forecast.
 - For rain, compare the model fed observed ONI with the model fed the Layer 1 forecast, to see how much of the loss in non-dry quarters comes from the ONI forecast.
 - The dry-group means are noisy: some years have 1 to 5 dry rows (for example 2008, 2011 to 2013), and each year counts once.
+
+## 11. Yield model diagnostic (approved 2026-11-28, not built)
+
+Why: the yield model loses to "No change (0%)" in every group, including dry quarters (section 10). Goal: find out why with four simple experiments, report only. The production models, `models.py`, the saved files and the app are not changed. Output: `notebooks/yield_diagnostic.md` from `python -m app.layer2.yield_diagnostic`.
+
+**Facts the plan depends on:**
+- 1998 cannot be shown: the hindcast years are 2002-2025, and 1998 is only in the training rows. The El Niños in our event list (`find_events`) that touch 2002-2025: 2002-03, 2004-05, 2006-07, 2009-10, 2014-16, 2018-19, 2019-20, 2023-24.
+- The hindcast rows are Q2 and Q3 only (March anchor), but most El Niño damage shows in Q4 and Q1 (2010 Q1, 2016 Q1, 2019 Q1, 2024 Q1). Decided (2026-11-28): report the same Q2-Q3 rows, plus an extra all-four-quarters table for the experiments that use observed rain.
+- An "El Niño quarter" is decided by the existing rule `quarter_phase` (`layer2/map_output.py`: 2 of 3 months inside an event).
+
+**Rows and window:**
+- Honest expanding window: for year Y (2002-2025), every model is fitted only on yield rows up to Y-1.
+- Main rows: exactly the yield rows of the section 10 baseline comparison (Q2-Q3, the app's hindcast ONI).
+- Extra rows (all quarters): every yield row of Y (Q1-Q4) with observed rain and observed ONI, for experiments 1, 3 and 4 only. Labelled "observed inputs", not "hindcast", because no forecast covers Q4 and Q1 from a March anchor.
+- Groups as in section 10: all rows, dry rows (observed rain 80% of normal or less), other rows.
+
+**Experiments:**
+1. **Observed rain:** the saved per-year yield model fed observed rain (this and last quarter) instead of predicted rain. ONI stays the hindcast ONI on the main rows. If it still loses to 0%, the weak link is rain to yield, not the rain forecast.
+2. **By year and El Niño quarters:** per year, the national mean (all province and crop rows) of the actual yield change, the prediction with predicted rain, the prediction with observed rain, and 0%. Then the El Niño quarters among the scored rows. Fixed rules: the direction is right when the predicted and actual means have the same sign (judged only when the actual is at least 1 point away from 0); the size is roughly right when the prediction is between half and double the actual.
+3. **Rain shortfall input:** a line without intercept on `shortfall = max(0, 80 - rain_pct)`, the same for last quarter, `oni` and `oni_prev`. The threshold is fixed at 80 (`YELLOW_MAX`), not searched. Fitted per year on rows up to Y-1 (observed rain, like the production training), scored with predicted rain (main rows) and observed rain (main and all-quarter rows).
+4. **Palay split:** the current departure line fitted only on Irrigated Palay rows, and separately only on Rainfed Palay rows (per year, up to Y-1). Each is scored only on its own crop's rows, against the current pooled model on the same rows and 0%, with predicted and observed rain.
+
+No tuning: fixed settings, as `DepartureLine` (LinearRegression without intercept). Nothing is chosen using any year's results. The experiment models live only in the diagnostic script.
+
+**Comparison rule (decided 2026-11-28, stated in the report):** for every comparison, the report shows the years won (lower MAE that year), the mean difference (the mean over years of the yearly MAE difference, each year counted once) in points and percent, and the median yearly difference. The result is:
+- a **tie** when the mean difference is under 0.3 points and the years won are between 10 and 14 of 24 (for a group with fewer years, the same share: 10/24 to 14/24 of its years);
+- otherwise a **win** if the model's mean MAE is lower, and a **loss** if it is higher.
+
+**Report:** one short verdict per experiment first (win, tie or loss against 0%, for all and dry rows), then the tables. If nothing beats 0%, it says so plainly.
+
+**Tests:** the shortfall is 0 at or above 80 and grows below it; the palay split fits each crop only on its own rows up to Y-1.
+
+**Risks:** Q2-Q3 may hold little El Niño signal (the all-quarter table tests this). Dry rows are few in some years. If an experiment wins, adopting it is a separate, user-approved change, with the model choice made on the validation years (2009-2016), not the test years.
