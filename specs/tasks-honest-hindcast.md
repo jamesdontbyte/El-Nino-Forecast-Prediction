@@ -1,6 +1,6 @@
 # Tasks: Honest Hindcast for Layers 2 and 3
 
-**Status:** planned 2026-11-28, not started. Plan: `specs/honest-hindcast.md`.
+**Status:** all five tasks built 2026-11-28. Plan: `specs/honest-hindcast.md`.
 
 After each task: ruff and pytest from `backend/`, the front-end type check, lint and build, start the server and confirm `/health` is ok. Report any failing check. Then commit.
 

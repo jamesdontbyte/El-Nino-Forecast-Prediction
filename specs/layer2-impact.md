@@ -32,6 +32,7 @@ Yield change is measured against that province's own normal, not against other p
 - `GET /api/impact?province=...&crop=...`: the result for the chosen province and crop. Optional `year=` (section 12, planned, not built).
   - `province`, `crop`.
   - `models_used`: rain is xgboost, yield is departure_line.
+  - `training`: in hindcast mode, the years the year's own models were trained on, for example `{"trained_up_to": 2014, "rain_years": "1981 to 2014", "yield_years": "1997 to 2014", "yield_training_years": 18}`. Null otherwise (`specs/honest-hindcast.md`).
   - `quarters`: one entry per forecast quarter, with `quarter` (for example "2026 Q4"), `oni`, `oni_prev`, `rain_pct` (predicted, 1 decimal), `colour`, `enough_data`, `yield_change_pct`, `normal_yield_t_per_ha` and `predicted_yield_t_per_ha`.
   - The three yield fields are null when `enough_data` is false. That means one of the 10 previous years has no yield, or the normal is not above 0. Rain and ONI are still returned.
 - **Last quarter's rain (decided):** the observed rain % if that quarter has rainfall data, otherwise the predicted value of the quarter before. Today 2026 Q4 uses observed 2026 Q3, and 2027 Q1 uses predicted 2026 Q4. The unrounded rain % goes into the yield model. Rounding is only for display.
@@ -175,7 +176,7 @@ Decided: the normal yield, the yield change, the minimum data, the El Niño quar
   - Rejected: the median past El Niño yield change per cell (no ML). Validation RMSE 19.35. Many cells had 0 or 1 training El Niño quarters.
   - El Niño effect: about 5% lower yield per +1 rise in last quarter's ONI (coefficient -5.2 on the validation fit). Rain barely matters: about +0.3% per 10 points below normal, which is the wrong direction for drought. The effect is real but small.
   - Lag (decided): validation RMSE of the departure line is 16.98 with this and last quarter, and 17.12 with this quarter only. Last quarter helps a little, so both are kept.
-- The saved models are refitted on all rows (same as Layer 1). Test scores belong to the models fitted on rows up to 2016. Files: `backend/app/saved_models/layer2_rain.joblib`, `layer2_yield.joblib`, `layer2_models.json` (gitignored), written by `python -m app.layer2.train`.
+- The saved models are refitted on all rows (same as Layer 1). Test scores belong to the models fitted on rows up to 2016. Files: `backend/app/saved_models/layer2_rain.joblib`, `layer2_yield.joblib`, `layer2_models.json` (gitignored), written by `python -m app.layer2.train`. The same script also writes one file per hindcast year 2002-2025 in `saved_models/layer2_hindcast/` (about 8.4 MB), each refitted only on rows up to the year before (`specs/honest-hindcast.md`).
 - **Rainfall rule (decided):** for each province and calendar quarter, rainfall percent of normal = total rainfall in the quarter (sum of `rfh`) divided by its normal (sum of `rfh_avg`), times 100. This was chosen over averaging the ten-day `rfq` values because it does not soften dry quarters (Nueva Ecija 2015 Quarter 2: 57% with this rule, 70% with the average).
 - **Normal yield (decided):** the normal follows the trend, because yield rises strongly over 1987 to 2026. For each province, crop, quarter and year, fit a straight line (yield = a + b x year) on the 10 years before that year, then extend it one year.
   - It uses only past years, so it does not leak future data, and the normal always uses the latest years.
@@ -252,6 +253,7 @@ Planned.
 - `backend/app/layer2/municipal_rain.py`: municipal quarterly rain % (`python -m app.layer2.municipal_rain`). Tests: `backend/tests/test_grid_rain.py`, `backend/tests/test_municipal_rain.py`.
 - `backend/app/layer2/map_output.py`: builds the map output. Run with `python -m app.layer2.map_output`.
 - `backend/app/layer2/impact.py`: builds the result for one province and crop.
+- `backend/app/layer2/hindcast_accuracy.py`: old and new hindcast errors for every year (`python -m app.layer2.hindcast_accuracy`), written to `notebooks/layer2_hindcast_accuracy.md`.
 - `backend/app/api/layer2.py`: the three routes (`/api/options`, `/api/map`, `/api/impact`). The router is included in `backend/main.py`.
 - `backend/tests/test_layer2_models.py`
 - `backend/tests/test_layer2_map.py`
@@ -368,16 +370,18 @@ Why: the front end becomes one page with shared inputs, and the optional year mu
   - No year, or a `forecast`-mode year: the full table and the live forecast, exactly as today.
   - A `hindcast` year: the ONI table cut at `train.hindcast_anchor(year)` (the March anchor), plus the hindcast models (`forecast_from_bundle(..., hindcast_year=year)`).
   - A `climatology` year: 422, "No forecast for <year> (only a historical average), so there is no crop impact or simulation."
-  - A year before 1997: 422, "No crop data before 1997". Crop data starts in 1987 and the normal yield needs the 10 years before, so earlier years would return all-null yields that look like a result. `/api/forecast` keeps its 1960 minimum.
+  - A year before 2002: 422, "No honest crop hindcast before 2002." (changed 2026-11-28, `specs/honest-hindcast.md`). Yield rows start in 1997 (the normal yield needs the 10 years before), and 2002 is the first year whose own models have 5 training years (1997-2001). It was 1997 before. `/api/forecast` keeps its 1960 minimum.
 - **Why a March cut gives Q2 and Q3:** `combined_oni` and `forecast_quarters` treat the last month in the table as "now". The anchor is March and there are 6 leads (April to September). A table cut at March 2015 therefore gives the forecast quarters 2015 Q2 and 2015 Q3, both fully covered.
 - **Rain-leak fix:** `province_impact` (`backend/app/layer2/impact.py`) now keeps only the observed rain up to the last quarter in the (cut) table. Without it, 2015 Q3 would use the real 2015 Q2 rain instead of the predicted one. The live forecast is unchanged by this.
 - **Response:** `/api/impact` gains `mode` (`forecast` or `hindcast`) so the page can label it.
 - **Map in a hindcast:** the quarters follow the year. The past-event views are labelled "observed", only when the mode is hindcast: for 2015 Q3, the 2015-16 view is what really happened.
 - **Normal year in a hindcast (decided 2026-11-27):** the `normal` view picks the latest neutral year from the cut table, so it is never after the anchor (for 2015 Q3 it is 2014).
-- **Limitation (decided, stated in specs and on the page):** the rain and yield models were trained on all years, including the hindcast year. A past-year impact therefore looks better than a real forecast would have. Only the Layer 1 part is a true hindcast.
+- **Honest hindcast (changed 2026-11-28, `specs/honest-hindcast.md`):** a hindcast year uses its own rain and yield models, trained only on rows up to the year before (`load_layer2_models` in `backend/app/layer2/train.py`), for the impact, the map and the municipal map. The live forecast (no year, or a forecast-mode year, today 2026 and 2027) keeps the all-years models. This replaces the earlier limitation that the models were trained on all years. Remaining limits, stated in the specs and on the page: the model types were chosen using 2009-2016 data, the CHIRPS normals are 1989-2018, and PSA may publish the yield for the year before only after March. Before and after errors: `notebooks/layer2_hindcast_accuracy.md`.
 - **Tests** (in `backend/tests/test_api_layer2.py` and `test_api_municipal.py`):
   - `year` omitted gives today's result.
   - A hindcast year gives quarters in that year.
   - A climatology year gives 422.
-  - A year before 1997 gives 422.
+  - A year before 2002 gives 422 (2001 checks the message).
+  - A hindcast year has `training` set to that year's own models, and no year has `training` null.
+  - A missing hindcast year file gives 503 on `/api/impact`, `/api/map` and `/api/simulate`.
   - A 2015 hindcast's Q3 uses the predicted Q2 rain, not the observed one.

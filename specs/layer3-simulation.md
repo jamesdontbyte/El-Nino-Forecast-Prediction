@@ -163,7 +163,7 @@ If the shares add up to more than 1, switching takes whoever is left (section 3)
 
 - `pump_share`, `switch_share` and `irrigation_gain` are optional (decided), with defaults 0.2, 0.1 and 3.6. The shares must be between 0 and 1, and the gain between 0 and 10, inclusive.
 - `irrigation` and `switching` are optional too and default to false (no policy).
-- Reads the saved models and data on every request and never trains, like the other routes. A request takes about 1.4 to 1.7 s (timed 2026-11-27 for Antique Palay with both policies: live, hindcast and replay).
+- Reads the saved models and data on every request and never trains, like the other routes. A request takes about 1.4 to 1.7 s (timed 2026-11-27 for Antique Palay with both policies: live, hindcast and replay). Timed again 2026-11-28 after the per-year hindcast models: 1.1 to 1.4 s over three runs of each.
 - The seed is fixed, so the same inputs (including the shares and the gain) always give the same output.
 - Errors:
   - 422 for an unknown province or crop (same as `/api/impact`, shared `check_province_and_crop` in `backend/app/api/layer2.py`).
@@ -180,6 +180,7 @@ If the shares add up to more than 1, switching takes whoever is left (section 3)
   - `notes`: policies that did not apply and why.
 - `assumptions`: the list from section 5, each with `name`, `value` (the value used) and `note`. The irrigation gain's note is "estimated from two strong El Niños, not statistically firm" (decided).
 - `disclaimer`: "These are possible scenarios, not certain outcomes."
+- `training`: in hindcast mode, the years the Layer 2 models were trained on (same field as `/api/impact`); null otherwise.
 
 Palay and corn t/ha are never averaged together. Only the yield change % is averaged across all farmers.
 
@@ -260,7 +261,7 @@ Built.
 - National medians: the crop gap table.
 - Stated assumptions: pump share, switch share, irrigation gain, the timing rule.
 
-**Required wording (decided):** the replay output and the front end must say clearly that this is a scenario using assumed policy effects, that the +3.6 irrigation gain comes mostly from 1998 Q1 and 2016 Q1, and that it is not proof that pumps work. Proposed text for the `replay_note` field: "This is a replay scenario using assumed policy effects, not proof that pumps work. The +3.6-point irrigation gain was estimated mostly from 1998 Q1 and 2016 Q1, so replaying 2016 Q1 gives that assumption back."
+**Required wording (decided):** the replay output and the front end must say clearly that this is a scenario using assumed policy effects, that the +3.6 irrigation gain comes mostly from 1998 Q1 and 2016 Q1, and that it is not proof that pumps work. Proposed text for the `replay_note` field: "This is a replay scenario using assumed policy effects, not proof that pumps work. The +3.6-point irrigation gain was estimated mostly from 1998 Q1 and 2016 Q1, so replaying 2016 Q1 gives that assumption back." Added (changed 2026-11-28, `specs/honest-hindcast.md`): "The yield model was trained on all years, including 2015-16, so these numbers are in-sample." The replay keeps the all-years yield model, and the demo table in this section is unchanged.
 
 **API (built):**
 
@@ -297,16 +298,17 @@ Built.
 Details of the shared helper and the hindcast cut are in `specs/layer2-impact.md` section 12.
 
 - **Parameter:** optional `year` (`ge=1960, le=2100`) on `GET /api/simulate`. No year gives the same result as today.
-- **Layer 2 input:** the same helper, `layer1_for_year`, and the same 422s: a climatology year, and a year before 1997 ("No crop data before 1997").
+- **Layer 2 input:** the same helper, `layer1_for_year`, and the same 422s: a climatology year, and a year before 2002 ("No honest crop hindcast before 2002.", 1997 before (changed 2026-11-28, `specs/honest-hindcast.md`)).
 - **Irrigated share in a hindcast:** `irrigated_share(up_to_year=year - 1)`, because that year's own area is not known in March.
 - **`event` with `year`:** 422. A named replay and a target year do not mix.
 - **No palay area:** `irrigated_share` raises a ValueError when no year has complete palay area. The route turns it into a 422, not a 500.
 - **Response:** `mode` is `forecast` or `hindcast` (the existing `replay` value stays for `event`).
 - **Page:** no Run button. The simulation reruns whenever any input changes (province, crop, year, both toggles, the three assumptions, the scenario), except that a year change does not rerun it while the replay is chosen (the replay sends no year). The replay choice stays (section 11); in replay mode the page sends `event` without `year`.
-- **Limitation:** the same as Layer 2 (`specs/layer2-impact.md` section 12). The rain and yield models saw the hindcast year in training, so only the Layer 1 part is a true hindcast.
+- **Only partly a hindcast (changed 2026-11-28, `specs/honest-hindcast.md`):** the Layer 2 input now uses the year's own models, trained only on data up to the year before (`specs/layer2-impact.md` section 12). But the crop gap table and the +3.6 irrigation gain come from all years (1997-2026) and stay fixed (decided). So a Layer 3 past-year result is only partly a hindcast, and must never be called a full hindcast. The page says so on the Simulation section.
 - **Tests** (`backend/tests/test_api_simulation.py`):
   - `year` omitted gives today's result.
   - A hindcast year gives quarters in that year.
-  - A climatology year and a year before 1997 give 422.
+  - A climatology year and a year before 2002 give 422 (1990 and 2001 are checked).
+  - A hindcast year has `training` set; no year has it null.
   - `event` with `year` gives 422.
   - `crop=Palay&year=1990` gives 422, not 500.

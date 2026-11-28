@@ -1,6 +1,6 @@
 # Honest Hindcast for Layers 2 and 3
 
-**Status:** planned 2026-11-28, approved by the user, not built. Tasks are in `specs/tasks-honest-hindcast.md`.
+**Status:** built 2026-11-28. Measured: train 29 s in total, 24 hindcast files of 8.4 MB, simulation 1.1 to 1.4 s. Results: `notebooks/layer2_hindcast_accuracy.md`. Tasks are in `specs/tasks-honest-hindcast.md`.
 
 ## 1. Why
 
@@ -39,8 +39,8 @@ Rejected: fixed cut-offs (for example one model per 5 years). A request only loa
 
 - Built by `python -m app.layer2.train`, after the existing steps. Never on demand, never at request time.
 - One file per year: `backend/app/saved_models/layer2_hindcast/<year>.joblib` (gitignored), holding the rain bundle, the yield bundle, `trained_up_to` (Y-1) and the training years of each model. One file per year so a request loads only the year it needs.
-- Size: the rain model is 362 KB and the yield model 1 KB, so about 24 x 0.36 MB = about 9 MB.
-- Train time: 24 extra XGBoost fits, estimated under a minute extra. Measured, and the time in `CLAUDE.md` updated.
+- Size: estimated about 9 MB (24 x 0.36 MB); measured 8.4 MB.
+- Train time: measured 29 s for the whole `python -m app.layer2.train` run, including the 24 extra fits. `CLAUDE.md` updated.
 - A helper `load_layer2_models(hindcast_year)` in `layer2/train.py` returns the rain and yield bundles. It replaces the `joblib.load` calls in `impact.load_impact`, `map_output.load_map_views` and `simulate.simulate`. A missing year file raises `FileNotFoundError`, which the routes already turn into the 503 naming the train command.
 
 ## 5. Live forecast and later years
@@ -73,10 +73,11 @@ New script `python -m app.layer2.hindcast_accuracy` writes `notebooks/layer2_hin
 - Yield: MAE and RMSE of predicted yield change against actual, over province and crop cells with data, fed the predicted rain (the app's chain).
 - Layer 3 is not scored separately. Its "without" result is the Layer 2 yield change plus the fixed gaps, so its change equals the yield change.
 - New errors are expected to be higher, but maybe not in every year (the yield line has only 4 coefficients). The report states what it finds.
+- Result (2026-11-28): mean rain MAE over the years went from 17.29 to 19.36 (new higher in 19 of 24 years). Mean yield MAE went from 12.44 to 12.55 (new higher in 20 of 24 years, mostly by less than 0.2). The yield line has only 4 coefficients, so fitting it on fewer years changes it little.
 
 ## 9. Risks and limits
 
-- Request time and train time are estimates until measured.
+- Request time and train time were measured (section 4 and the status line): the simulation takes 1.1 to 1.4 s, no slower than before.
 - Early years (2002-2004) have only 5 to 7 yield training years, so their yield numbers are thin.
 - The crop gaps and the +3.6 irrigation gain still use later data (decided, labelled).
 - The model types were chosen on 2009-2016, and the CHIRPS normals are 1989-2018.
