@@ -48,7 +48,7 @@ const yearParams = (year: number | null): Record<string, string> =>
 // (backend/app/api/forecast.py). They are expected limits, so the page shows them in grey, not red.
 export const isYearLimit = (message: string) =>
   message.startsWith("No forecast for ") ||
-  message.startsWith("No crop data before ");
+  message.startsWith("No honest crop hindcast before ");
 
 export const getMap = (year: number | null) =>
   getJson<MapQuarter[]>(`/api/map?${new URLSearchParams(yearParams(year))}`);

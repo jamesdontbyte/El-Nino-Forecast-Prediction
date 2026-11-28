@@ -20,8 +20,9 @@ from app.layer1_forecast.outputs import (
 
 router = APIRouter()
 
-# Crop data starts in 1987 and a normal yield needs the 10 years before, so earlier years have no impact.
-FIRST_CROP_IMPACT_YEAR = 1997
+# Yield rows start in 1997 (a normal yield needs 10 earlier years), and an honest hindcast needs
+# about 5 training years before the target year (specs/honest-hindcast.md), so the first year is 2002.
+FIRST_CROP_IMPACT_YEAR = 2002
 
 
 def forecast_from_bundle(bundle: dict, table: pd.DataFrame, era5: pd.DataFrame | None = None,
@@ -99,10 +100,10 @@ def layer1_for_year(year: int | None = None) -> tuple[pd.DataFrame, list[dict], 
 
     No year or a forecast-mode year: the full table and the live forecast. A hindcast year: the
     table cut at its March anchor and that year's hindcast models. A climatology year or a year
-    before 1997 gives 422. Missing files raise FileNotFoundError for the caller's 503.
+    before 2002 gives 422. Missing files raise FileNotFoundError for the caller's 503.
     """
     if year is not None and year < FIRST_CROP_IMPACT_YEAR:
-        raise HTTPException(status_code=422, detail=f"No crop data before {FIRST_CROP_IMPACT_YEAR}.")
+        raise HTTPException(status_code=422, detail=f"No honest crop hindcast before {FIRST_CROP_IMPACT_YEAR}.")
     table = models.load_enso_monthly()
     mode = "forecast" if year is None else forecast_mode(year, table["date"].max())
     if mode == "climatology":

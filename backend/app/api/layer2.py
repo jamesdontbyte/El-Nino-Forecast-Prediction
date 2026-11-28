@@ -11,7 +11,7 @@
   `python -m app.layer2.municipal_rain` to have been run.
 
 /api/map, /api/impact and /api/municipal_map take an optional year (1960 to 2100), picked like
-/api/forecast: a past year gives a hindcast; a year after the forecast or before 1997 gives 422.
+/api/forecast: a past year gives a hindcast; a year after the forecast or before 2002 gives 422.
 
 The routes never train. Run `python -m app.layer1_forecast.train` and `python -m app.layer2.train`
 from backend/ first. Files are read on every request, so retrained models are used without a restart.

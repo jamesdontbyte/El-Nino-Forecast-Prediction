@@ -10,7 +10,6 @@ When one of the 10 previous years has no yield, enough_data is false and the yie
 Needs the saved models: python -m app.layer1_forecast.train and python -m app.layer2.train.
 """
 
-import joblib
 import pandas as pd
 
 from app.api.forecast import layer1_for_year
@@ -150,8 +149,8 @@ def load_impact(province: str, crop: str, year: int | None = None) -> dict:
     `year` is the optional target year (layer1_for_year): a past year gives a hindcast.
     """
     enso, forecast_series, mode = layer1_for_year(year)
-    rain_saved = joblib.load(layer2_train.SAVED_MODELS_DIR / layer2_train.RAIN_MODEL_FILE)
-    yield_saved = joblib.load(layer2_train.SAVED_MODELS_DIR / layer2_train.YIELD_MODEL_FILE)
+    saved = layer2_train.load_layer2_models(year if mode == "hindcast" else None)
+    rain_saved, yield_saved = saved["rain"], saved["yield"]
     quarters = province_impact(province, crop, enso, forecast_series, load_rainfall(),
                                load_crops(), load_lookup(), rain_saved["model"], yield_saved["model"])
     return {
@@ -159,5 +158,6 @@ def load_impact(province: str, crop: str, year: int | None = None) -> dict:
         "crop": crop,
         "mode": mode,
         "models_used": {"rain": rain_saved["model_name"], "yield": yield_saved["model_name"]},
+        "training": saved["training"],
         "quarters": quarters,
     }

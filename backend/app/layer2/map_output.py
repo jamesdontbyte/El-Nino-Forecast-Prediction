@@ -12,7 +12,6 @@ Run from backend/:  python -m app.layer2.map_output   (prints colour counts per 
 Needs the saved models: python -m app.layer1_forecast.train and python -m app.layer2.train.
 """
 
-import joblib
 import pandas as pd
 
 from app.api.forecast import layer1_for_year
@@ -173,8 +172,8 @@ def map_views(enso: pd.DataFrame, forecast_series: list[dict], rain: pd.DataFram
 
 def load_map_views(year: int | None = None) -> list[dict]:
     """Map views from the saved models and the processed data. A past `year` gives a hindcast."""
-    enso, forecast_series, _ = layer1_for_year(year)
-    rain_model = joblib.load(layer2_train.SAVED_MODELS_DIR / layer2_train.RAIN_MODEL_FILE)["model"]
+    enso, forecast_series, mode = layer1_for_year(year)
+    rain_model = layer2_train.load_layer2_models(year if mode == "hindcast" else None)["rain"]["model"]
     return map_views(enso, forecast_series, load_rainfall(), load_lookup(), rain_model)
 
 

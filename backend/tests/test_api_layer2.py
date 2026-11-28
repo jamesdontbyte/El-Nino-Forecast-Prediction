@@ -163,8 +163,11 @@ def test_impact_year_omitted_is_forecast_and_past_year_is_hindcast(real_files):
     if response.status_code == 503:
         pytest.skip(response.json()["detail"])
     assert response.json()["mode"] == "forecast"
+    assert response.json()["training"] is None
     hindcast = client.get("/api/impact", params=params | {"year": 2015}).json()
     assert hindcast["mode"] == "hindcast"
+    assert hindcast["training"] == {"trained_up_to": 2014, "rain_years": "1981 to 2014",
+                                    "yield_years": "1997 to 2014", "yield_training_years": 18}
     assert [q["quarter"] for q in hindcast["quarters"]] == ["2015 Q2", "2015 Q3"]
 
 
@@ -173,3 +176,19 @@ def test_map_hindcast_year_gives_that_years_quarters(real_files):
     if response.status_code == 503:
         pytest.skip(response.json()["detail"])
     assert [quarter["quarter"] for quarter in response.json()] == ["2015 Q2", "2015 Q3"]
+
+
+def test_impact_2001_is_422_with_the_honest_hindcast_message():
+    response = client.get("/api/impact", params={"province": "Antique", "crop": "Palay", "year": 2001})
+    assert response.status_code == 422
+    assert response.json()["detail"] == "No honest crop hindcast before 2002."
+
+
+def test_missing_hindcast_year_file_gives_503(real_files, monkeypatch):
+    monkeypatch.setattr(layer2_train, "HINDCAST_DIR", "no_such_folder")
+    for path, params in [("/api/impact", {"province": "Antique", "crop": "Palay", "year": 2015}),
+                         ("/api/map", {"year": 2015}),
+                         ("/api/simulate", {"province": "Antique", "crop": "Palay", "year": 2015})]:
+        response = client.get(path, params=params)
+        assert response.status_code == 503, path
+        assert "app.layer2.train" in response.json()["detail"]

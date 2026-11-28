@@ -81,13 +81,15 @@ def test_batanes_irrigated_palay_has_no_results(real_files):
 
 
 def test_year_omitted_is_forecast_and_past_year_is_hindcast(real_files):
-    assert get_ok(ANTIQUE)["mode"] == "forecast"
+    live = get_ok(ANTIQUE)
+    assert live["mode"] == "forecast" and live["training"] is None
     result = get_ok(ANTIQUE | {"year": 2015})
     assert result["mode"] == "hindcast"
+    assert result["training"]["trained_up_to"] == 2014  # the year's own models, not the all-years ones
     assert [q["quarter"] for q in result["quarters"]] == ["2015 Q2", "2015 Q3"]
 
 
-@pytest.mark.parametrize("year", [1990, 2040])  # before crop data, and a climatology year
+@pytest.mark.parametrize("year", [1990, 2001, 2040])  # before the first honest hindcast, and a climatology year
 def test_year_without_crop_impact_is_422(real_files, year):
     response = client.get("/api/simulate", params=ANTIQUE | {"year": year})
     if response.status_code == 503:
