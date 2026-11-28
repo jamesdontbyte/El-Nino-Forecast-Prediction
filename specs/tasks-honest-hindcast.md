@@ -1,6 +1,6 @@
 # Tasks: Honest Hindcast for Layers 2 and 3
 
-**Status:** all ten tasks built 2026-11-28. Plan: `specs/honest-hindcast.md`.
+**Status:** tasks 1-10 built 2026-11-28; tasks 11-12 planned, not started. Plan: `specs/honest-hindcast.md`.
 
 After each task: ruff and pytest from `backend/`, the front-end type check, lint and build, start the server and confirm `/health` is ok. Report any failing check. Then commit.
 
@@ -14,3 +14,5 @@ After each task: ruff and pytest from `backend/`, the front-end type check, lint
 8. **Yield diagnostic (built 2026-11-28).** `python -m app.layer2.yield_diagnostic` writes `notebooks/yield_diagnostic.md` with the four experiments, the win/tie/loss rule, years won, mean and median yearly difference. Tests for the shortfall input and the palay split. Record the results in section 11. No model or app change.
 9. **Second diagnostic plan.** Section 12 of `specs/honest-hindcast.md`.
 10. **Second yield diagnostic.** `python -m app.layer2.yield_checks` writes `notebooks/yield_checks.md` with the within-year skill, the past dry quarters average and the normal-yield check, using the section 11 rows, groups and win/tie/loss rule. Tests as in section 12. Record the results in section 12. No model, `features.normal_yield` or app change.
+11. **Third diagnostic plan.** Section 13 of `specs/honest-hindcast.md`.
+12. **Third yield diagnostic.** `python -m app.layer2.yield_checks_3` writes `notebooks/yield_checks_3.md` with severe drought only, big producers (and the area-weighted MAE per crop) and longer lags, using the new result rule (a mean difference under 0.3 points is a tie). Tests as in section 13. Record the results in section 13. No model, saved file or app change.

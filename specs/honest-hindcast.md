@@ -199,3 +199,38 @@ Why: section 11 found that rain and ONI explain almost none of the province yiel
 
 **What this means:** the province-level yield change is mostly noise that rain and ONI do not explain, both at the national level and between provinces. The 10-year normal also adds a positive bias in 2002-2007. Next steps are the user's decision; nothing was changed.
 
+
+## 13. Third yield diagnostic (planned 2026-11-28, approved, not built)
+
+Why: sections 11 and 12 found no setting where the yield model beats "No change (0%)". This last round tests three narrower places where a rain signal could still show: severe drought, big producers and longer rain lags. Report only: the production models, `features.py`, the saved files and the app are not changed. Output: `notebooks/yield_checks_3.md` from `python -m app.layer2.yield_checks_3`, reusing `year_rows`, `compare`, `ShortfallLine`, `fit_before` and `past_dry_means`.
+
+**Same as before:** honest expanding window (anything fitted or ranked for year Y uses only years up to Y-1), the main rows (Q2-Q3, the app's hindcast ONI) and the all-quarters rows (observed inputs). Every result shows years won, the mean and median yearly difference (0%'s MAE minus the model's, positive = model better), in points and percent.
+
+**Result rule for this report (decided 2026-11-28, stated in the report):** a mean difference under 0.3 points is always a **tie**, whatever the share of years won. Only a mean difference of 0.3 points or more is a **win** (model better) or a **loss**. Sections 11 and 12 keep their old rule.
+
+**Facts the plan depends on (checked 2026-11-28):**
+- `RED_MAX` is 40 (`layer2/map_output.py`). Main rows with observed rain of 40% or less: only 12, all in 2010. So check 1 is scored on the all-quarters rows (observed inputs); the main-row count is shown but cannot be judged.
+- All-quarters rows at 40% or less per year: 30 or more only in 2003, 2010, 2014, 2015, 2016, 2019, 2020 and 2024 (8 years, 561 rows); 2002, 2004 and 2005 have 5 to 26.
+- Planted area (`area_ha`) is in every yield row (no gaps, no zeros).
+- The crop list overlaps: Palay is the total of Irrigated and Rainfed Palay, and Corn of White and Yellow Corn. A pooled area-weighted MAE would count the same land twice, so it is given per crop.
+
+**Checks:**
+1. **Severe drought only.** Rows with observed rain of 40% of normal or less. Three models, against 0% on those rows:
+   - the current model with observed rain;
+   - the shortfall line of section 11 (fitted as before, threshold 80);
+   - the past severe quarters average: the mean actual change of the same crop's past quarters at 40% or less (years up to Y-1), 0% if there are none. Interpretation: the average uses past severe quarters, not all past dry quarters, so it matches the rows it is scored on.
+
+   The row count is shown per year. Years with fewer than 30 rows are marked "too few to judge" and left out of the verdict, so the verdict is over at most 8 years.
+2. **Big producers.** For each crop and year Y, provinces are ranked by mean yearly planted area (the sum over quarters in a year, averaged over the years before Y). The top third (rounded up) are the big producers. The current model is scored against 0%, with predicted and observed rain on the main rows and with observed inputs on the all-quarters rows, in all, dry and other groups. Also the area-weighted MAE (each row weighted by its own planted area), for all provinces, per crop, model against 0%. Weighting by the year's own area only weights the score; it is not a model input.
+3. **Longer lags.** One fixed departure line without intercept on observed rain for this quarter and 1, 2 and 3 quarters earlier (`rain_pct`, `rain_pct_prev`, `rain_pct_prev2`, `rain_pct_prev3`, each minus 100), plus `oni` and `oni_prev` as in the current line. Fitted per year on rows up to Y-1. Scored with observed rain only, on the main rows (hindcast ONI) and the all-quarters rows, in all and dry groups.
+
+4. **Crop overlap (added 2026-11-28).** Check whether the rows of the earlier reports (`layer2_hindcast_accuracy`, `yield_diagnostic`, `yield_checks`) hold both a total crop (Palay, Corn) and its parts (Irrigated and Rainfed Palay, White and Yellow Corn) for the same province, year and quarter, and count them. If yes, the main 0% comparison for the current model (predicted rain, main rows, all and dry groups) is run again once without the totals and once with only the totals, with the verdict under the old rule (as in sections 11 and 12) and the new rule, and the report says whether any verdict changes. The earlier reports are not changed.
+
+**Report:** a short verdict per check by the new rule, then the tables, and a final plain answer: is there any group or setting where the yield model beats 0%? If none, it says so clearly.
+
+**Tests:** the new result rule (a mean under 0.3 is a tie even with 0 of 24 years won); the big producers for Y use only areas before Y and take the top third rounded up; the rain lags 2 and 3 take the same province's rain two and three quarters earlier, also across a year boundary; the total crops are found as Palay and Corn.
+
+**Risks:**
+- Severe drought is rare: at most 8 years can be judged, so the result is noisy.
+- The top-third ranking changes little from year to year, so big producers are almost the same provinces in every year.
+- Lags 2 and 3 add inputs; if they win only slightly, that may be chance.
