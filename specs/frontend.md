@@ -127,7 +127,7 @@ The map output has colours by `map_psgc` but no geometry. The 88 province shapes
 6. `api.ts` and `types.ts`: optional `year`, and `mode`.
 7. Checks: `npx tsc -b`, `npm run lint`, `npm run build`, plus the back-end checks in CLAUDE.md. Then change each input once in the browser and confirm all three sections update.
 
-## 7. Municipal map (built 2026-11-26, not yet clicked through in a browser)
+## 7. Municipal map (built 2026-11-26, clicked through in a browser 2026-11-28)
 
 Rules from the user:
 - The `normal`, `el_nino_2015_16` and `el_nino_2023_24` views are municipal. The `prediction` view stays per province and is labelled "Province prediction".
@@ -145,6 +145,7 @@ Plan:
   - Tooltip: municipality name, province, and its rain % ("no rainfall data" for Kalayaan).
   - The view list shows the year from the API, as now.
 - Zoom (`ZoomToProvince`) is unchanged.
+- Mouse-wheel zoom is off (`scrollWheelZoom={false}`), so scrolling the page over the map scrolls the page. Zoom with the + and − buttons.
 
 ## 8. Limitations
 

@@ -62,7 +62,8 @@ Work top to bottom. Tick each box when done. Details are in specs/frontend.md.
 - [x] Municipal layer built once and recoloured in place (`setStyle`), not keyed; province outline layer keyed on province. `preferCanvas` on `MapContainer`.
 - [x] Labels: "Province prediction" view, "Province rainfall" and "Province estimate" on the Impact cards and the Simulation page, and the note on large percentages in dry quarters.
 - [x] Checks: type check, lint, build, ruff, pytest, /health. Routes checked through the Vite proxy.
-- [ ] Click-through in a browser (the browser extension was not connected): user checklist in the 2026-11-26 report.
+- [x] Mouse-wheel zoom off (`scrollWheelZoom={false}`), so scrolling the page over the map does not zoom it. The + and − buttons still zoom.
+- [x] Click-through in a browser (done 2026-11-28): whole country with no province; zoom to Zambales and to both Maguindanao shapes; wheel scrolls the page and leaves the map zoom unchanged; + and − work; municipal view loads with province outlines and the chosen province thick; quarter change recolours in place; tooltip shows name, province and rain % (new values on the next hover); note under the map; "Province rainfall" and "Province estimate" labels; Kalayaan is the only municipality without a value and is grey (checked in the API data, not by hovering); no console errors.
 
 ## 9. One page with a shared year (decided 2026-11-27, built and checked)
 - [x] specs/frontend.md rewritten for one page (no tabs), the shared-state flow and the dropped controls.
