@@ -88,7 +88,14 @@ export function SimulationResults({ simulation, year }: { simulation: Simulation
           <p className="mt-2 text-amber-900">The year input does not apply to the replay.</p>
         </section>
       )}
-      {simulation.mode === 'hindcast' && <HindcastNote year={year} />}
+      {simulation.mode === 'hindcast' && (
+        <HindcastNote year={year} training={simulation.training}>
+          <p className="mt-2 text-sm font-medium text-amber-900">
+            This simulation is only partly a hindcast: the crop gaps and the +3.6 irrigation gain come from all years
+            (1997-2026).
+          </p>
+        </HindcastNote>
+      )}
       {simulation.irrigated_share !== null && (
         <p>Share of {simulation.province} palay farmland that is irrigated: {(simulation.irrigated_share * 100).toFixed(1)}%</p>
       )}

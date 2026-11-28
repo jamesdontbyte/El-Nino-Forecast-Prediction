@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { getImpact, isYearLimit } from '../api'
 import { colourInfo } from '../colours'
 import DrynessMap from '../components/DrynessMap'
-import type { Impact, ImpactQuarter } from '../types'
+import type { Impact, ImpactQuarter, Training } from '../types'
 
 // "+1.2%" or "-4.5%", so a gain and a loss are easy to tell apart.
 const signedPercent = (value: number) => `${value > 0 ? '+' : ''}${value.toFixed(1)}%`
@@ -41,7 +41,7 @@ function ImpactPage({ province, crop, year, isHindcast }: Props) {
       {/* A year-limit message is left to the map below, which always shows it, so it appears once. */}
       {chosen && error && !isYearLimit(error) && <p className="text-red-600">Could not load the impact: {error}</p>}
       {chosen && !error && !impact && <p>Loading impact...</p>}
-      {chosen && impact?.mode === 'hindcast' && <HindcastNote year={year} />}
+      {chosen && impact?.mode === 'hindcast' && <HindcastNote year={year} training={impact.training} />}
       {chosen && impact && (
         <div className="grid gap-6 sm:grid-cols-2">
           {impact.quarters.map((quarter) => <QuarterCard key={quarter.quarter} quarter={quarter} />)}
@@ -53,15 +53,28 @@ function ImpactPage({ province, crop, year, isHindcast }: Props) {
   )
 }
 
-// Shared with the Simulation section, which has the same limitation.
-export function HindcastNote({ year }: { year: number | null }) {
+// Shared with the Simulation section, which adds its own line through `children`.
+export function HindcastNote({ year, training, children }: {
+  year: number | null
+  training: Training | null
+  children?: ReactNode
+}) {
   return (
     <section className="rounded-lg bg-white p-6 shadow-sm">
       <h3 className="text-lg font-semibold">Hindcast for {year}</h3>
-      <p className="mt-2 text-sm text-gray-500">
-        The rain and yield models were trained on all years, including this one, so this looks better than a real
-        forecast would have. Only the El Niño forecast is a true hindcast.
-      </p>
+      {training && (
+        <p className="mt-2 text-sm text-gray-500">
+          The rain and yield models for {year} were trained only on data up to {training.trained_up_to} (rain{' '}
+          {training.rain_years}, yield {training.yield_years}: {training.yield_training_years} years).
+        </p>
+      )}
+      {children}
+      <details className="mt-2">
+        <summary className="cursor-pointer text-sm text-gray-500">More details</summary>
+        <p className="mt-1 text-sm text-gray-500">
+          The model types were chosen using 2009-2016 data, so hindcasts up to 2016 are not perfectly clean.
+        </p>
+      </details>
     </section>
   )
 }

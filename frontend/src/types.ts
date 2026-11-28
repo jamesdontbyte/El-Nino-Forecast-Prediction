@@ -73,6 +73,7 @@ export interface Impact {
   crop: string;
   mode: "forecast" | "hindcast";
   models_used: { rain: string; yield: string };
+  training: Training | null; // null unless mode is "hindcast"
   quarters: ImpactQuarter[];
 }
 
@@ -159,6 +160,7 @@ export interface Simulation {
   mode: "forecast" | "hindcast" | "replay";
   event: string | null; // the replayed event's label, null in forecast mode
   replay_note: string | null; // null in forecast mode
+  training: Training | null; // null unless mode is "hindcast"
   policies: { irrigation: boolean; switching: boolean };
   farmers: number;
   seed: number;
@@ -169,4 +171,12 @@ export interface Simulation {
   quarters: SimulationQuarter[];
   assumptions: { name: string; value: number; note: string }[];
   disclaimer: string;
+}
+
+// The years the hindcast's own Layer 2 models were trained on (specs/honest-hindcast.md).
+export interface Training {
+  trained_up_to: number;
+  rain_years: string; // for example "1981 to 2014"
+  yield_years: string;
+  yield_training_years: number;
 }
