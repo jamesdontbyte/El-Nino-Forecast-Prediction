@@ -178,3 +178,30 @@ def test_dryness_is_unchanged_by_data_from_the_row_year_on():
     changed.loc[later, "rain_pct_of_normal"] += 500
     changed.loc[later, "oni"] = 2.0  # every later quarter becomes strong too
     assert el_nino_dryness(rows, changed).tolist() == pytest.approx(before.tolist())
+
+
+class YearSpy:
+    """Stands in for a model and remembers the years it was fitted on."""
+
+    def fit(self, rows, target):
+        self.years = set(rows["year"])
+        return self
+
+
+def test_hindcast_fit_for_a_year_sees_no_row_from_that_year_or_later(monkeypatch):
+    from app.layer2 import train
+
+    monkeypatch.setitem(models.RAIN_MODELS, "spy", YearSpy)
+    monkeypatch.setitem(models.YIELD_MODELS, "spy", YearSpy)
+    tables = {
+        "rain": pd.DataFrame({"year": range(1981, 2027), RAIN_TARGET: 100.0}),
+        "yield": pd.DataFrame({"year": range(1997, 2027), YIELD_TARGET: 0.0}),
+    }
+    hindcast = train.fit_hindcast_models(tables, "spy", "spy")
+    assert min(hindcast) == 2002 and max(hindcast) == 2025
+    for year, bundle in hindcast.items():
+        assert max(bundle["rain"]["model"].years) == year - 1
+        assert max(bundle["yield"]["model"].years) == year - 1
+        assert bundle["training"]["trained_up_to"] == year - 1
+    assert hindcast[2002]["training"] == {"trained_up_to": 2001, "rain_years": "1981 to 2001",
+                                          "yield_years": "1997 to 2001", "yield_training_years": 5}
