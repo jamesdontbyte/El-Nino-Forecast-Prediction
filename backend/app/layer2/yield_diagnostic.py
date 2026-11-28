@@ -121,7 +121,7 @@ def year_rows(year: int, tables: dict) -> tuple[pd.DataFrame, pd.DataFrame]:
                     frame.loc[is_crop, f"split_{feed}"] = _predict(model, inputs[is_crop])
     for frame in [main, every]:
         frame["zero"] = YIELD_REFERENCE
-    keep = CELL + ["dry", YIELD_TARGET, "zero"]
+    keep = CELL + ["dry", YIELD_TARGET, "zero", "oni", "oni_prev"]  # main: the hindcast ONI
     main = main[keep + ["pred_dry"] + [f"{m}_{f}" for m in ["current", "shortfall", "split"] for f in ["pred", "obs"]]]
     every = every[keep + ["current_obs", "shortfall_obs", "split_obs"]]
     return main, every

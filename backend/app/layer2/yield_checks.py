@@ -47,10 +47,11 @@ def correlation(frame: pd.DataFrame, model: str, group: str) -> dict:
     return {"corr": pooled, "positive": int((yearly > 0).sum()), "years": len(yearly)}
 
 
-def past_dry_means(yield_table: pd.DataFrame, year: int) -> tuple[pd.Series, pd.Series]:
+def past_dry_means(yield_table: pd.DataFrame, year: int,
+                   threshold: float = YELLOW_MAX) -> tuple[pd.Series, pd.Series]:
     """Mean actual change of past dry quarters (years before `year`): per crop, and per province and
     crop where it has at least MIN_PROVINCE_DRY of them."""
-    dry = yield_table[(yield_table["year"] < year) & (yield_table["rain_pct"] <= YELLOW_MAX)]
+    dry = yield_table[(yield_table["year"] < year) & (yield_table["rain_pct"] <= threshold)]
     by_crop = dry.groupby("crop_type")[YIELD_TARGET].mean()
     by_province = dry.groupby(["crop_type", "province"])[YIELD_TARGET].agg(["mean", "size"])
     return by_crop, by_province.loc[by_province["size"] >= MIN_PROVINCE_DRY, "mean"]

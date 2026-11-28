@@ -200,7 +200,7 @@ Why: section 11 found that rain and ONI explain almost none of the province yiel
 **What this means:** the province-level yield change is mostly noise that rain and ONI do not explain, both at the national level and between provinces. The 10-year normal also adds a positive bias in 2002-2007. Next steps are the user's decision; nothing was changed.
 
 
-## 13. Third yield diagnostic (planned 2026-11-28, approved, not built)
+## 13. Third yield diagnostic (built 2026-11-28)
 
 Why: sections 11 and 12 found no setting where the yield model beats "No change (0%)". This last round tests three narrower places where a rain signal could still show: severe drought, big producers and longer rain lags. Report only: the production models, `features.py`, the saved files and the app are not changed. Output: `notebooks/yield_checks_3.md` from `python -m app.layer2.yield_checks_3`, reusing `year_rows`, `compare`, `ShortfallLine`, `fit_before` and `past_dry_means`.
 
@@ -234,3 +234,14 @@ Why: sections 11 and 12 found no setting where the yield model beats "No change 
 - Severe drought is rare: at most 8 years can be judged, so the result is noisy.
 - The top-third ranking changes little from year to year, so big producers are almost the same provinces in every year.
 - Lags 2 and 3 add inputs; if they win only slightly, that may be chance.
+
+**Result (built 2026-11-28, `notebooks/yield_checks_3.md`):** one formal win, and it is not robust. Everything else is a tie or a loss.
+
+- **Severe drought (8 judged years, 561 rows, all quarters):** the current model with observed inputs is a **win** by the new rule, but only just: +0.3002 points (+2.7%), better in 4 of 8 years, median -0.00. It comes from one year: 2010 gives +4.10, and without 2010 the mean is -0.24 (a tie). The shortfall line loses (-0.77, 3 of 8) and the past severe quarters average loses (-1.37, 2 of 8).
+- **Big producers:** ties everywhere (-0.12 to +0.18 points). On dry rows it is slightly positive (+0.01 to +0.18, 12 to 13 of 20-23 years), but under 0.3.
+- **Area-weighted MAE per crop:** ties for corn, rainfed palay and the corn types (-0.23 to +0.06); losses for Irrigated Palay (-0.33 to -0.47) and Palay with Q2-Q3 rows (-0.39 to -0.45). No crop wins.
+- **Longer lags (rain 0-3 quarters earlier):** ties on every group (-0.04 to -0.21 points), no better than the current two-quarter line.
+- **Crop overlap:** yes. The main rows hold both totals and their parts: 3,582 of 3,591 Palay rows and 3,400 of 3,424 Corn rows share their province, year and quarter with at least one part. Removing the totals, or keeping only them, changes one verdict under the old rule (totals only, dry rows: loss becomes tie, 11 of 22 years), and none under the new rule (all ties). The direction and size of the differences stay the same (-0.13 to -0.25 points).
+
+**What this means:** there is no group or setting where the yield model reliably beats "No change". The only formal win (severe drought, observed rain) rests on one year (2010) and 8 judged years, so it should not be read as skill. Next steps are the user's decision; nothing was changed.
+

@@ -295,3 +295,37 @@ def test_five_year_normal_is_exact_on_a_straight_line_and_uses_only_the_five_yea
     normals = normal_yield_window(crops, 5)
     assert normals.iloc[:5].isna().all()  # fewer than 5 years before
     assert normals.iloc[5:].tolist() == pytest.approx([6.0, 7.0, 8.0])  # 2007's own 100 is not used
+
+
+def test_third_report_rule_calls_any_mean_under_0_3_a_tie():
+    from app.layer2.yield_checks_3 import result
+
+    assert result(-0.29) == "tie" and result(0.29) == "tie"  # even with 0 of 24 years won
+    assert result(0.3) == "win" and result(-0.31) == "loss"
+
+
+def test_big_producers_use_only_areas_before_the_year_and_take_the_top_third_rounded_up():
+    from app.layer2.yield_checks_3 import big_producers
+
+    # Four provinces: A > B > C > D before 2015; in 2015 D becomes the biggest, which must not count.
+    table = pd.DataFrame({"crop_type": "Corn", "province": list("ABCD") * 2, "year": [2014] * 4 + [2015] * 4,
+                          "area_ha": [400.0, 300.0, 200.0, 100.0, 1.0, 1.0, 1.0, 9999.0]})
+    assert big_producers(table, 2015) == {("Corn", "A"), ("Corn", "B")}  # ceil(4 / 3) = 2
+
+
+def test_rain_lags_take_the_same_province_two_and_three_quarters_earlier_across_years():
+    from app.layer2.features import RAIN_TARGET
+    from app.layer2.yield_checks_3 import rain_lags
+
+    rain = pd.DataFrame({"pcode": ["P1"] * 5 + ["P2"], "year": [2014, 2014, 2014, 2014, 2015, 2015],
+                         "quarter": [1, 2, 3, 4, 1, 1], RAIN_TARGET: [10.0, 20.0, 30.0, 40.0, 50.0, 99.0]})
+    row = rain_lags(rain).set_index(["pcode", "year", "quarter"]).loc[("P1", 2015, 1)]
+    assert row[["rain_pct", "rain_pct_prev", "rain_pct_prev2", "rain_pct_prev3"]].tolist() == [50.0, 40.0, 30.0, 20.0]
+
+
+def test_overlap_counts_find_totals_that_have_their_parts_in_the_same_place_and_quarter():
+    from app.layer2.yield_checks_3 import overlap_counts
+
+    frame = pd.DataFrame({"crop_type": ["Palay", "Irrigated Palay", "Palay", "Corn"], "province": ["A", "A", "B", "A"],
+                          "year": 2015, "quarter": 2})
+    assert overlap_counts(frame) == {"Palay": (2, 1), "Corn": (1, 0)}
