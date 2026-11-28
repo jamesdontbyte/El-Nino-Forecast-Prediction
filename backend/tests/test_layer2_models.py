@@ -219,3 +219,15 @@ def test_app_yield_inputs_use_predicted_rain_and_observed_last_quarter_when_know
     assert rows["rain_pct"].tolist() == [70.0, 60.0]
     assert rows["rain_pct_prev"].tolist() == [90.0, 70.0]  # Q2 keeps observed Q1, Q3 uses predicted Q2
     assert rows["oni"].tolist() == [0.8, 1.0]  # the forecast ONI, not the observed one
+
+
+def test_last_year_baseline_takes_the_same_cell_a_year_before_and_drops_rows_without_one():
+    from app.layer2.hindcast_accuracy import with_last_year
+
+    history = pd.DataFrame({"pcode": ["A", "A", "B"], "quarter": [2, 3, 2], "year": 2014,
+                            RAIN_TARGET: [60.0, 70.0, 90.0]})
+    rows = pd.DataFrame({"pcode": ["A", "A", "B", "C"], "quarter": [2, 3, 3, 2], "year": 2015,
+                         RAIN_TARGET: [1.0, 2.0, 3.0, 4.0]})
+    result = with_last_year(rows, history, ["pcode", "quarter"], RAIN_TARGET)
+    # B Q3 and C Q2 have no 2014 value for the same cell, so they are dropped.
+    assert result[["pcode", "quarter", "last_year"]].values.tolist() == [["A", 2, 60.0], ["A", 3, 70.0]]

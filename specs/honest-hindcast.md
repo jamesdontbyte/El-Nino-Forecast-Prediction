@@ -1,6 +1,6 @@
 # Honest Hindcast for Layers 2 and 3
 
-**Status:** built 2026-11-28. Measured: train 29 s in total, 24 hindcast files of 8.4 MB, simulation 1.1 to 1.4 s. Results: `notebooks/layer2_hindcast_accuracy.md`. Tasks are in `specs/tasks-honest-hindcast.md`.
+**Status:** built 2026-11-28. Measured: train 29 s in total, 24 hindcast files of 8.4 MB, simulation 1.1 to 1.4 s. Results: `notebooks/layer2_hindcast_accuracy.md`. Tasks are in `specs/tasks-honest-hindcast.md`. Section 10 (baseline comparison) built 2026-11-28.
 
 ## 1. Why
 
@@ -82,3 +82,51 @@ New script `python -m app.layer2.hindcast_accuracy` writes `notebooks/layer2_hin
 - The crop gaps and the +3.6 irrigation gain still use later data (decided, labelled).
 - The model types were chosen on 2009-2016, and the CHIRPS normals are 1989-2018.
 - PSA may publish the yield for Y-1 only after March of Y, so training on yield rows up to Y-1 is slightly generous for yield.
+
+## 10. Baseline comparison (built 2026-11-28)
+
+Why: the before-and-after table shows how much the honest hindcast costs, but not whether the models are useful at all. A model is only worth having if it beats a simple guess.
+
+Added to the same script and report (`python -m app.layer2.hindcast_accuracy`, `notebooks/layer2_hindcast_accuracy.md`). The models are not changed. The existing before-and-after tables stay as they are.
+
+**Baselines, for every hindcast year 2002-2025:**
+
+| Part | Baseline | Prediction for province (and crop) p, year Y, quarter q |
+| --- | --- | --- |
+| Yield | No change | 0% (the same as the existing `YIELD_REFERENCE`) |
+| Yield | Last year | the actual yield change of the same province, crop and quarter in Y-1 |
+| Rain | Normal | 100% of normal (the existing `RAIN_REFERENCE`) |
+| Rain | Last year | the observed rain % of the same province and quarter in Y-1 |
+
+- **Which model:** the "new" (honest, per-year) models, fed through the app's chain as in section 8. Only these are compared with the baselines.
+- **Same rows:** the model and both baselines are scored on exactly the same rows: the section 8 rows that also have a Y-1 value for the same cell. Rows without one are dropped for all three, so the baseline rows can be slightly fewer than the before-and-after rows. The report states the row count.
+- **Fair to the baselines:** both "Last year" baselines only use Y-1 data for Q2 and Q3, which is known by March of Y (with the same PSA caveat as section 9).
+- **Numbers:** MAE and RMSE per year for the model and both baselines.
+- **"Beats":** a lower MAE. Per baseline, the report states in plain words: in how many of the 24 years the model beats it, and the mean MAE over the years for both, with the difference in points and in percent. If the model's mean MAE is not lower, the report says "does not beat" it.
+- **If a model does not beat a baseline:** the report says so. Suggestions for what to improve are written here and in the reply after the results are seen (they need judgment, so the script does not write them). Nothing is fixed in this task.
+- **Split by dryness (added 2026-11-28):** every comparison is reported for (a) all rows, (b) dry rows: the observed rain of that province and quarter is 80% of normal or less (`YELLOW_MAX`, the yellow and red bands), and (c) the other rows. The grouping uses observed rain, not predicted rain, so it shows how the model does when it was really dry. Each group shows its row count and a plain verdict per baseline. Dry rows get their own short verdict line, because that is where the model matters. A year with no dry rows is left out of the dry-group year count.
+- **PSA line in the report:** the "Last year" yield baseline uses the Y-1 actual yield, which PSA may publish only after March of Y (the same limit as section 9).
+- **Test:** a small hand-made table checks that the "Last year" baseline takes the same cell's Y-1 value and that rows without one are dropped.
+
+**Risk:** during model choice the yield models other than the departure line lost to the "always 0%" reference (`specs/layer2-impact.md` section 6), and the departure line was built to stay close to 0. So the yield model may beat "No change" only by a small margin, or not in every year.
+
+**Result (2026-11-28, `notebooks/layer2_hindcast_accuracy.md`):** mean MAE over years, new models.
+
+| Part | Group | Rows | Model | Fixed baseline | Last year | Verdict |
+| --- | --- | --- | --- | --- | --- | --- |
+| Yield | all | 18,326 | 12.48 | 12.34 (0%) | 13.35 | loses to 0% (6 of 24 years); beats last year (15 of 24) |
+| Yield | dry | 3,222 | 12.61 | 12.39 (0%) | 12.98 | loses to 0% (9 of 22); beats last year (11 of 22) |
+| Yield | other | 15,104 | 12.49 | 12.34 (0%) | 13.35 | loses to 0% (7 of 24); beats last year (16 of 24) |
+| Rain | all | 3,888 | 19.36 | 19.95 (100%) | 27.14 | beats both (11 and 20 of 24) |
+| Rain | dry | 718 | 29.02 | 29.56 (100%) | 38.20 | beats both (13 and 15 of 23) |
+| Rain | other | 3,170 | 17.79 | 16.66 (100%) | 24.44 | loses to 100% (8 of 24); beats last year (20 of 24) |
+
+**The yield model does not beat "No change (0%)"** in any group, including dry rows: it is about 1 to 2% worse. The rain model beats "Normal" only narrowly (3% overall), and loses to it in non-dry quarters.
+
+**Suggestions (not done, for a later decision):**
+- Check the yield model's rain coefficient: it is negative in the live and per-year fits (about -0.02 per rain % point), so more rain predicts a lower yield. That runs against the El Niño story and may come from the rain columns and ONI being correlated.
+- Let only a rain shortfall count (for example a "rain below 80%" input), because dry damage is one-sided, and score it again on dry rows.
+- Fit irrigated and rainfed palay separately, or add the crop type: one line for all crops may average out the effect.
+- Score the yield model with observed rain too. If it still loses to 0%, the weak link is rain-to-yield, not the rain forecast.
+- For rain, compare the model fed observed ONI with the model fed the Layer 1 forecast, to see how much of the loss in non-dry quarters comes from the ONI forecast.
+- The dry-group means are noisy: some years have 1 to 5 dry rows (for example 2008, 2011 to 2013), and each year counts once.

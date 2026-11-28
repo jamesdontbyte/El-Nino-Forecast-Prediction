@@ -1,6 +1,6 @@
 # Tasks: Honest Hindcast for Layers 2 and 3
 
-**Status:** all five tasks built 2026-11-28. Plan: `specs/honest-hindcast.md`.
+**Status:** all six tasks built 2026-11-28. Plan: `specs/honest-hindcast.md`.
 
 After each task: ruff and pytest from `backend/`, the front-end type check, lint and build, start the server and confirm `/health` is ok. Report any failing check. Then commit.
 
@@ -9,3 +9,4 @@ After each task: ruff and pytest from `backend/`, the front-end type check, lint
 3. **Front end.** New `HindcastNote`: one main line with the training years, the 2009-2016 line in a collapsible "More details" part, and the Layer 3 "only partly a hindcast" line visible on the Simulation section. The 2002 limit wherever 1997 is checked. Browser check: a year from 1960 to 2001 still shows Layer 1 normally, and the Layer 2/3 422 message appears once.
 4. **Before-and-after report.** `python -m app.layer2.hindcast_accuracy` writes `notebooks/layer2_hindcast_accuracy.md` with old and new errors for every year 2002-2025.
 5. **Specs.** Update `specs/layer2-impact.md` section 12, `specs/layer3-simulation.md` sections 6, 11 and 12, `specs/requirements.md` section 4, `specs/frontend.md` if it quotes the old note, and the train time in `CLAUDE.md`. Set the status lines here and in `specs/honest-hindcast.md` to built.
+6. **Baseline comparison (built 2026-11-28).** Split into all, dry and other rows. Plan: `specs/honest-hindcast.md` section 10. Add the yield baselines (No change, Last year) and the rain baselines (Normal, Last year) to `python -m app.layer2.hindcast_accuracy`, scored on the same rows as the new models, with a plain verdict per baseline. Test the Last year baseline on a hand-made table. Do not change the models.
