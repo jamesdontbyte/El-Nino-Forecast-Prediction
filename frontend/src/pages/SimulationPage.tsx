@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { getSimulation, isYearLimit, type SimulationInput } from '../api'
 import { colourInfo } from '../colours'
 import type { Options, Simulation, SimulationOutcome, SimulationQuarter } from '../types'
-import { HindcastNote } from './ImpactPage'
+import { HindcastNote, YIELD_CAVEAT } from './ImpactPage'
 
 // "+1.2%" or "-4.5%", so a gain and a loss are easy to tell apart.
 const signedPercent = (value: number) => `${value > 0 ? '+' : ''}${value.toFixed(1)}%`
@@ -81,6 +81,13 @@ function SimulationPage({ options, province, crop, year, irrigation, switching, 
 export function SimulationResults({ simulation, year }: { simulation: Simulation; year: number | null }) {
   return (
     <div className="space-y-6">
+      <section className="rounded-lg bg-white p-6 shadow-sm">
+        <p className="font-medium">
+          What-if under stated assumptions: these numbers show what would happen to yields if the assumptions listed
+          below hold. They are not a forecast.
+        </p>
+        <p className="mt-1 text-sm text-gray-500">{YIELD_CAVEAT}</p>
+      </section>
       {simulation.mode === 'replay' && (
         <section role="note" className="rounded-lg border-2 border-amber-400 bg-amber-50 p-6">
           <h2 className="text-xl font-semibold">Replay: {simulation.event}</h2>
@@ -149,7 +156,7 @@ function Outcome({ title, outcome, children }: { title: string; outcome: Simulat
   return (
     <div>
       <h3 className="font-medium">{title}</h3>
-      <p className="text-sm text-gray-500">Province estimate</p>
+      <p className="text-sm text-gray-500">What-if result</p>
       <p className="text-2xl font-semibold">{signedPercent(outcome.avg_yield_change_pct)} average yield</p>
       <table className="mt-2 w-full text-left text-sm">
         <thead className="border-b text-gray-500">

@@ -176,7 +176,7 @@ function App() {
           <ImpactPage province={province} crop={crop} year={year} isHindcast={isHindcast} />
         </PageSection>
         {options && (
-          <PageSection title="Policy simulation">
+          <PageSection title="Policy simulation (what-if)">
             <SimulationPage
               options={options}
               province={province}

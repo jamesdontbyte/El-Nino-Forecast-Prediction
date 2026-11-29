@@ -10,7 +10,7 @@ Rule-based, no machine learning (specs/layer3-simulation.md):
   (the first quarter's crop is already planted).
 - "without" and "with" use the same farmers. Only the policies differ.
 
-The output is a set of possible scenarios, not certain outcomes.
+The output is a what-if under the stated assumptions, not a forecast or a certain outcome.
 """
 
 import math
@@ -45,7 +45,7 @@ SWITCH_SHARE = 0.1
 IRRIGATION_GAIN = 3.6
 
 IRRIGATION_GAIN_NOTE = "estimated from two strong El Niños, not statistically firm"
-DISCLAIMER = "These are possible scenarios, not certain outcomes."
+DISCLAIMER = "What-if results under the stated assumptions, not a forecast or a certain outcome."
 # Past El Ninos the user can replay. Adding one is one line, if PAST_EVENTS has its quarters.
 REPLAY_EVENTS = {"el_nino_2015_16": "El Niño 2015-16"}
 REPLAY_NOTE = ("This is a replay scenario using assumed policy effects, not proof that pumps work. "

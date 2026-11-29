@@ -6,7 +6,7 @@
 
 Show how policy choices change the El Niño outcome for the province and crop the user picks. Rule-based agents (farmers and the local government) start from the Layer 2 results. The result is shown side by side: without policies and with the chosen policies.
 
-No machine learning in this layer. The results are possible scenarios, not certain outcomes, and the output says so.
+No machine learning in this layer. The results are a what-if under the stated assumptions, not a forecast or a certain outcome, and the output says so (changed 2026-11-29, `specs/yield-honesty.md`).
 
 ## 2. Inputs and Outputs
 
@@ -179,7 +179,7 @@ If the shares add up to more than 1, switching takes whoever is left (section 3)
   - In `with`: `pumps_given` and `switched` counts.
   - `notes`: policies that did not apply and why.
 - `assumptions`: the list from section 5, each with `name`, `value` (the value used) and `note`. The irrigation gain's note is "estimated from two strong El Niños, not statistically firm" (decided).
-- `disclaimer`: "These are possible scenarios, not certain outcomes."
+- `disclaimer`: "What-if results under the stated assumptions, not a forecast or a certain outcome." (was "These are possible scenarios, not certain outcomes." until 2026-11-29, `specs/yield-honesty.md`)
 - `training`: in hindcast mode, the years the Layer 2 models were trained on (same field as `/api/impact`); null otherwise.
 
 Palay and corn t/ha are never averaged together. Only the yield change % is averaged across all farmers.

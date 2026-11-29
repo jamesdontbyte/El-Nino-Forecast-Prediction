@@ -131,7 +131,8 @@ The map output has colours by `map_psgc` but no geometry. The 88 province shapes
 
 Rules from the user:
 - The `normal`, `el_nino_2015_16` and `el_nino_2023_24` views are municipal. The `prediction` view stays per province and is labelled "Province prediction".
-- Impact section cards: rain labelled "Province rainfall", yield labelled "Province estimate". The Simulation section's yields are also labelled "Province estimate".
+- Impact section cards: rain labelled "Province rainfall", yield labelled "Province estimate". The Simulation section's yields are labelled "What-if result" (changed 2026-11-29).
+- Yield caveat (2026-11-29, `specs/yield-honesty.md`), front end only, once per section: "Low confidence: in tests on 2002-2025, this yield model was not better than assuming no change (0%)." Once under the Impact quarter cards, and once at the top of the Simulation results under the what-if line. The Simulation section is titled "Policy simulation (what-if)".
 - A note under the map: municipal percentages can look very large in dry quarters, because the normal rain there is tiny (for example 300% of a 5 mm normal).
 
 Plan:

@@ -46,6 +46,7 @@ def test_antique_palay_shape_and_policy_effect(real_files):
     result = get_ok(ANTIQUE)
     assert result["province"] == "Antique" and len(result["quarters"]) == 2
     assert (result["mode"], result["event"], result["replay_note"]) == ("forecast", None, None)
+    assert result["disclaimer"] == "What-if results under the stated assumptions, not a forecast or a certain outcome."
     assert {"name": "irrigation_gain", "value": 3.6, "note": IRRIGATION_GAIN_NOTE} in result["assumptions"]
     q4, q1 = result["quarters"]
     assert q4["with"] == q4["without"] | {"pumps_given": 0, "switched": 0}  # already planted

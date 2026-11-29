@@ -116,7 +116,7 @@ The buoy data ends in 1998, so it is useful for learning but does not count towa
 - Models that predict the ONI value are compared on MAE and RMSE. The status classifier is compared on accuracy and a confusion matrix. All models use the same split. Justify the final choice in the presentation.
 - Always include a simple baseline (linear regression) to beat.
 - Drop models that do not help.
-- State clearly that the simulation shows possible scenarios, not certain outcomes.
+- State clearly that the simulation is a what-if under stated assumptions, not a forecast or a certain outcome (reworded 2026-11-29, `specs/yield-honesty.md`).
 
 ## 8. Build Order
 
