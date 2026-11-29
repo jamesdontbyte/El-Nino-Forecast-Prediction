@@ -9,6 +9,6 @@ xgboost
 matplotlib
 ruff
 pytest
-httpx
+httpx2==2.16.2
 jupyter
 ipykernel
