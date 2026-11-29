@@ -7,6 +7,7 @@ import type {
   Colour, MapQuarter, MapResponse, MapShape, MapViewName, MunicipalMap, MunicipalRow, MunicipalShapes, Shapes,
 } from '../types'
 import ModeLabel from './ModeLabel'
+import { ChartCard } from './ChartCard'
 import MunicipalLayer from './MunicipalLayer'
 
 const viewNames: Record<MapViewName, string> = {
@@ -88,8 +89,8 @@ function DrynessMap({ province, year }: { province: string; year: number | null 
     [data],
   )
 
-  if (error) return <p className="text-red-600">Could not load the map: {error}</p>
-  if (!data) return <p>Loading map...</p>
+  if (error || !data)
+    return <ChartCard title="Dryness map" error={error ?? undefined} errorPrefix="Could not load the map" loading skeletonClassName="h-[500px]" />
 
   const isHindcast = data.mode === 'hindcast'
 
@@ -108,26 +109,26 @@ function DrynessMap({ province, year }: { province: string; year: number | null 
   const municipalReady = municipalMap?.quarter === quarter.quarter && municipalMap.view === view
 
   return (
-    <section className="rounded-lg bg-white p-6 shadow-sm">
+    <section className="rounded-xl bg-muted/60 p-4 ring-1 ring-foreground/10">
       <h2 className="text-lg font-semibold">Dryness map</h2>
       <div className="mt-2"><ModeLabel label={data.mode_label} /></div>
       <div className="mt-3 flex flex-wrap gap-4">
-        <label className="flex flex-col text-sm text-gray-500">
+        <label className="flex flex-col text-sm text-muted-foreground">
           Quarter
           <select
             value={quarterIndex}
             onChange={(event) => setQuarterIndex(Number(event.target.value))}
-            className="mt-1 rounded border bg-white px-3 py-2 text-base text-gray-900"
+            className="mt-1 rounded-md border bg-background px-3 py-2 text-sm text-foreground"
           >
             {data.quarters.map((item, index) => <option key={item.quarter} value={index}>{item.quarter}</option>)}
           </select>
         </label>
-        <label className="flex flex-col text-sm text-gray-500">
+        <label className="flex flex-col text-sm text-muted-foreground">
           View
           <select
             value={view}
             onChange={(event) => setView(event.target.value as MapViewName)}
-            className="mt-1 rounded border bg-white px-3 py-2 text-base text-gray-900"
+            className="mt-1 rounded-md border bg-background px-3 py-2 text-sm text-foreground"
           >
             {(Object.keys(viewNames) as MapViewName[]).map((name) => {
               const viewYear = quarter.views[name].year
@@ -146,7 +147,7 @@ function DrynessMap({ province, year }: { province: string; year: number | null 
       </div>
 
       {/* preferCanvas: draw every shape on one canvas instead of one SVG element each (faster with many shapes). */}
-      <MapContainer center={countryCenter} zoom={countryZoom} preferCanvas scrollWheelZoom={false} className="mt-4 h-[500px] w-full rounded">
+      <MapContainer center={countryCenter} zoom={countryZoom} preferCanvas scrollWheelZoom={false} className="mt-4 h-[500px] w-full rounded-lg">
         <ZoomToProvince province={province} quarters={data.quarters} shapes={data.shapes} />
         <TileLayer
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -171,12 +172,12 @@ function DrynessMap({ province, year }: { province: string; year: number | null 
         />
       </MapContainer>
       {!municipalError && (!municipalShapes || !municipalReady) && (
-        <p className="mt-2 text-sm text-gray-500">
+        <p className="mt-2 text-sm text-muted-foreground">
           {municipalShapes ? 'Loading municipal colours...' : 'Loading municipal map (1,642 municipalities)...'}
         </p>
       )}
       {municipalError && (
-        <p className="mt-2 text-red-600">Could not load the municipal map: {municipalError}</p>
+        <p className="mt-2 text-destructive">Could not load the municipal map: {municipalError}</p>
       )}
 
       <div className="mt-3 flex flex-wrap gap-4 text-sm">
@@ -188,14 +189,14 @@ function DrynessMap({ province, year }: { province: string; year: number | null 
         ))}
       </div>
       {view !== 'prediction' ? (
-        <p className="mt-3 text-sm text-gray-500">
+        <p className="mt-3 text-sm text-muted-foreground">
           Each municipality is coloured by its own observed rainfall in that quarter, against its 1989-2018
           normal. Municipal percentages can look very large in dry quarters where normal rain is tiny (for
           example 300% of a 5 mm normal). Kalayaan has no rainfall data and stays grey. Crop yield is only
           available per province, so it is a province estimate.
         </p>
       ) : (
-        <p className="mt-3 text-sm text-gray-500">
+        <p className="mt-3 text-sm text-muted-foreground">
           Each municipality shows its province&apos;s predicted rainfall. The prediction is per province, so all
           municipalities in a province share a colour.{' '}
           {data.mode === 'historical_average'

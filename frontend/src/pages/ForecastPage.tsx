@@ -28,7 +28,7 @@ const oniConfig = {
 } satisfies ChartConfig
 
 const shareConfig = {
-  el_nino: { label: 'El Niño', color: 'var(--chart-1)' },
+  el_nino: { label: 'El Niño', color: 'var(--chart-2)' },
   neutral: { label: 'Neutral', color: 'var(--chart-3)' },
   la_nina: { label: 'La Niña', color: 'var(--chart-5)' },
 } satisfies ChartConfig
@@ -96,7 +96,7 @@ function ClimatologyDetails({ climatology }: { climatology: Climatology }) {
           </BarChart>
         </ChartContainer>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <Tile label="El Niño" swatch="var(--chart-1)" value="Share of years" />
+          <Tile label="El Niño" swatch="var(--chart-2)" value="Share of years" />
           <Tile label="Neutral" swatch="var(--chart-3)" value="Share of years" />
           <Tile label="La Niña" swatch="var(--chart-5)" value="Share of years" />
           <Tile label="Model" value="No model (historical average)" />
@@ -207,7 +207,8 @@ export function ForecastDetails({ forecast }: { forecast: Forecast }) {
               </defs>
               <CartesianGrid vertical={false} />
               <XAxis dataKey="month" tickLine={false} axisLine={false} minTickGap={16} />
-              <YAxis tickLine={false} axisLine={false} domain={['auto', 'auto']} />
+              {/* Always include the ±0.5 lines, so the El Niño and La Niña limits are visible. */}
+              <YAxis tickLine={false} axisLine={false} domain={[(min: number) => Math.min(min, -0.6), (max: number) => Math.max(max, 0.6)]} tickFormatter={(value: number) => value.toFixed(1)} />
               <ReferenceLine y={0.5} stroke="var(--muted-foreground)" strokeDasharray="2 4" />
               <ReferenceLine y={-0.5} stroke="var(--muted-foreground)" strokeDasharray="2 4" />
               <ChartTooltip
