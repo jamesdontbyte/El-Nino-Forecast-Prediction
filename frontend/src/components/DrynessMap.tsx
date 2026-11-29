@@ -1,17 +1,16 @@
-import { geoJSON, type Layer, type PathOptions } from 'leaflet'
+import { geoJSON, type PathOptions } from 'leaflet'
 import { useEffect, useMemo, useState } from 'react'
 import { GeoJSON, MapContainer, TileLayer, useMap } from 'react-leaflet'
 import { getMap, getMunicipalMap, getMunicipalShapes, getShapes } from '../api'
 import { colourInfo } from '../colours'
 import type {
-  Colour, MapQuarter, MapResponse, MapShape, MapViewName, MunicipalMap, MunicipalRow, MunicipalShapes,
-  MunicipalViewName, Shapes,
+  Colour, MapQuarter, MapResponse, MapShape, MapViewName, MunicipalMap, MunicipalRow, MunicipalShapes, Shapes,
 } from '../types'
 import ModeLabel from './ModeLabel'
 import MunicipalLayer from './MunicipalLayer'
 
 const viewNames: Record<MapViewName, string> = {
-  prediction: 'Province prediction',
+  prediction: 'Prediction (province value)',
   normal: 'Normal year',
   el_nino_2015_16: 'El Niño 2015-16',
   el_nino_2023_24: 'El Niño 2023-24',
@@ -58,29 +57,26 @@ function DrynessMap({ province, year }: { province: string; year: number | null 
     return () => { ignore = true }
   }, [year])
 
-  // Every view except the prediction is per municipality.
-  const isMunicipal = view !== 'prediction'
   const quarterLabel = data?.quarters[quarterIndex].quarter
 
-  // The municipal shapes (about 620 KB) load the first time a municipal view is picked, then stay.
+  // The municipal shapes (about 620 KB) download once per page load (kept in api.ts).
   useEffect(() => {
-    if (!isMunicipal || municipalShapes) return
     let ignore = false
     getMunicipalShapes()
       .then((shapes) => { if (!ignore) setMunicipalShapes(shapes) })
       .catch((caught: Error) => { if (!ignore) setMunicipalError(caught.message) })
     return () => { ignore = true }
-  }, [isMunicipal, municipalShapes])
+  }, [])
 
   // The colours (about 11 KB) load on every quarter or view change.
   useEffect(() => {
-    if (!isMunicipal || !quarterLabel) return
+    if (!quarterLabel) return
     let ignore = false
-    getMunicipalMap(quarterLabel, view as MunicipalViewName, year)
+    getMunicipalMap(quarterLabel, view, year)
       .then((map) => { if (!ignore) { setMunicipalMap(map); setMunicipalError(null) } })
       .catch((caught: Error) => { if (!ignore) setMunicipalError(caught.message) })
     return () => { ignore = true }
-  }, [isMunicipal, quarterLabel, view, year])
+  }, [quarterLabel, view, year])
 
   // Stable between renders, so the municipal layer only recolours when new rows arrive.
   const municipalRows = useMemo(
@@ -98,20 +94,8 @@ function DrynessMap({ province, year }: { province: string; year: number | null 
   const isHindcast = data.mode === 'hindcast'
 
   const quarter = data.quarters[quarterIndex]
-  const shownView = quarter.views[view]
-  // The shapes carry only map_psgc and name; colour and rain come from /api/map by the same code.
-  const byCode = new Map<string, MapShape>(shownView.shapes.map((shape) => [shape.map_psgc, shape]))
-
-  const styleFor = (code: string): PathOptions => {
-    const shape = byCode.get(code)
-    const chosen = province !== '' && shape?.province === province
-    return {
-      fillColor: colourInfo[shape?.colour ?? 'grey'].hex,
-      fillOpacity: 0.7,
-      color: chosen ? '#111827' : '#ffffff',
-      weight: chosen ? 3 : 1,
-    }
-  }
+  // The province shapes carry only map_psgc and name; the crop province name comes from /api/map by the same code.
+  const byCode = new Map<string, MapShape>(quarter.views.prediction.shapes.map((shape) => [shape.map_psgc, shape]))
 
   // Province borders over the municipal layer: outline only, and not interactive, so hovering
   // still reaches the municipality underneath.
@@ -122,11 +106,6 @@ function DrynessMap({ province, year }: { province: string; year: number | null 
 
   // The colours on screen match the controls only once the matching rows have arrived.
   const municipalReady = municipalMap?.quarter === quarter.quarter && municipalMap.view === view
-
-  const addTooltip = (code: string, name: string, layer: Layer) => {
-    const rain = byCode.get(code)?.rain_pct
-    layer.bindTooltip(`${name}: ${rain == null ? 'no rainfall data' : `${rain.toFixed(1)}% of normal rain`}`)
-  }
 
   return (
     <section className="rounded-lg bg-white p-6 shadow-sm">
@@ -173,34 +152,30 @@ function DrynessMap({ province, year }: { province: string; year: number | null 
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         />
-        {!isMunicipal && (
-          // <GeoJSON> only reads its style once, so a new key makes React rebuild it on any change.
-          <GeoJSON
-            key={`${quarter.quarter}|${view}|${province}`}
-            data={data.shapes}
-            style={(feature) => styleFor(feature?.properties.map_psgc ?? '')}
-            onEachFeature={(feature, layer) => addTooltip(feature.properties.map_psgc, feature.properties.name, layer)}
+        {municipalShapes && (
+          <MunicipalLayer
+            shapes={municipalShapes}
+            rows={municipalRows}
+            provinceNames={provinceNames}
+            isPrediction={municipalMap?.view === 'prediction'}
           />
         )}
-        {isMunicipal && municipalShapes && (
-          <>
-            <MunicipalLayer shapes={municipalShapes} rows={municipalRows} provinceNames={provinceNames} />
-            {/* 88 shapes, so rebuilding on a province change is cheap; that moves the thick outline. */}
-            <GeoJSON
-              key={`outline|${province}`}
-              data={data.shapes}
-              interactive={false}
-              style={(feature) => outlineFor(feature?.properties.map_psgc ?? '')}
-            />
-          </>
-        )}
+        {/* Drawn before the municipal shapes arrive, so the map is not empty while they load. The key
+            changes when they arrive, so the outlines are rebuilt on top of them. 88 shapes, so
+            rebuilding on a province change is cheap; that moves the thick outline. */}
+        <GeoJSON
+          key={`outline|${province}|${municipalShapes ? 'over' : 'alone'}`}
+          data={data.shapes}
+          interactive={false}
+          style={(feature) => outlineFor(feature?.properties.map_psgc ?? '')}
+        />
       </MapContainer>
-      {isMunicipal && !municipalError && (!municipalShapes || !municipalReady) && (
+      {!municipalError && (!municipalShapes || !municipalReady) && (
         <p className="mt-2 text-sm text-gray-500">
           {municipalShapes ? 'Loading municipal colours...' : 'Loading municipal map (1,642 municipalities)...'}
         </p>
       )}
-      {isMunicipal && municipalError && (
+      {municipalError && (
         <p className="mt-2 text-red-600">Could not load the municipal map: {municipalError}</p>
       )}
 
@@ -212,7 +187,7 @@ function DrynessMap({ province, year }: { province: string; year: number | null 
           </span>
         ))}
       </div>
-      {isMunicipal ? (
+      {view !== 'prediction' ? (
         <p className="mt-3 text-sm text-gray-500">
           Each municipality is coloured by its own observed rainfall in that quarter, against its 1989-2018
           normal. Municipal percentages can look very large in dry quarters where normal rain is tiny (for
@@ -221,9 +196,11 @@ function DrynessMap({ province, year }: { province: string; year: number | null 
         </p>
       ) : (
         <p className="mt-3 text-sm text-gray-500">
+          Each municipality shows its province&apos;s predicted rainfall. The prediction is per province, so all
+          municipalities in a province share a colour.{' '}
           {data.mode === 'historical_average'
-            ? 'Province prediction: each province is coloured by its average rainfall in past El Niño quarters. It is an average, not a forecast.'
-            : 'Province prediction: each province is coloured by its predicted rainfall. The colours show only the central (most likely) forecast, not its uncertainty.'}
+            ? 'It is the average of past El Niño quarters, not a forecast.'
+            : 'The colours show only the central (most likely) forecast, not its uncertainty.'}
           {/* This caveat is about the live forecast's quarters, which the other modes do not show. */}
           {data.mode === 'forecast' && ' The 2027 Q1 red count is likely exaggerated: read it as "most provinces near or below the red line".'}
         </p>

@@ -121,9 +121,6 @@ export type Shapes = FeatureCollection<
   { map_psgc: string; name: string }
 >;
 
-// The views shown per municipality. The prediction view is per province only.
-export type MunicipalViewName = Exclude<MapViewName, "prediction">;
-
 // GET /api/municipal_shapes
 export type MunicipalShapes = FeatureCollection<
   Geometry,
@@ -135,13 +132,15 @@ export interface MunicipalRow {
   adm3_psgc: string; // 10-digit code, matches the shapes from /api/municipal_shapes
   map_psgc: string; // the province shape it belongs to
   province: string | null; // null for the no-crop areas
-  rain_pct: number | null; // null for Kalayaan (no rainfall data)
+  // Observed views: null for Kalayaan (no rainfall data). Prediction view: the province's value,
+  // null for the 9 municipalities with no CHIRPS province.
+  rain_pct: number | null;
   colour: Colour;
 }
 
 export interface MunicipalMap {
   quarter: string;
-  view: MunicipalViewName;
+  view: MapViewName;
   year: number | null;
   mode: Mode;
   mode_label: string;

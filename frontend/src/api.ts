@@ -6,7 +6,7 @@ import type {
   MapResponse,
   MunicipalMap,
   MunicipalShapes,
-  MunicipalViewName,
+  MapViewName,
   Options,
   Shapes,
   Simulation,
@@ -47,12 +47,22 @@ const yearParams = (year: number | null): Record<string, string> =>
 export const getMap = (year: number | null) =>
   getJson<MapResponse>(`/api/map?${new URLSearchParams(yearParams(year))}`);
 export const getShapes = () => getJson<Shapes>("/api/shapes");
-export const getMunicipalShapes = () =>
-  getJson<MunicipalShapes>("/api/municipal_shapes");
+// Kept for the whole page load: DrynessMap restarts on every year change, and the shapes
+// (about 620 KB) never change. A failed download is dropped, so the next call tries again.
+let municipalShapes: Promise<MunicipalShapes> | null = null;
+export const getMunicipalShapes = () => {
+  municipalShapes ??= getJson<MunicipalShapes>("/api/municipal_shapes").catch(
+    (error) => {
+      municipalShapes = null;
+      throw error;
+    },
+  );
+  return municipalShapes;
+};
 // URLSearchParams encodes the space in quarter labels such as "2026 Q4".
 export const getMunicipalMap = (
   quarter: string,
-  view: MunicipalViewName,
+  view: MapViewName,
   year: number | null,
 ) =>
   getJson<MunicipalMap>(
