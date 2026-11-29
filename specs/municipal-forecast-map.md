@@ -1,4 +1,4 @@
-# Municipal colours in the forecast view (planned 2026-11-29, not built)
+# Municipal colours in the forecast view (built 2026-11-29)
 
 Status: option A built 2026-11-29 (option B skipped). Browser check passed, recorded in `specs/frontend.md` section 7.
 
