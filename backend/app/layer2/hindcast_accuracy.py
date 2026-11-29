@@ -26,13 +26,9 @@ import pandas as pd
 
 from app.api.forecast import layer1_for_year
 from app.layer2.features import RAIN_TARGET, YIELD_NUMERIC, YIELD_TARGET, load_tables
-from app.layer2.map_output import (
-    YELLOW_MAX,
-    combined_oni,
-    forecast_quarters,
-    predicted_rain,
-)
+from app.layer2.map_output import YELLOW_MAX
 from app.layer2.models import RAIN_REFERENCE, YIELD_REFERENCE
+from app.layer2.scenario import combined_oni, forecast_quarters, predicted_rain
 from app.layer2.train import HINDCAST_FIRST_YEAR, load_layer2_models
 
 REPORT_PATH = Path(__file__).resolve().parents[3] / "notebooks" / "layer2_hindcast_accuracy.md"

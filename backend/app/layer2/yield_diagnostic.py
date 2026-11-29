@@ -25,14 +25,14 @@ from app.api.forecast import layer1_for_year
 from app.layer1_forecast.models import load_enso_monthly
 from app.layer2.features import YIELD_NUMERIC, YIELD_TARGET, load_tables
 from app.layer2.hindcast_accuracy import app_yield_inputs, with_last_year
-from app.layer2.map_output import (
-    YELLOW_MAX,
+from app.layer2.map_output import YELLOW_MAX
+from app.layer2.models import YIELD_REFERENCE, DepartureLine
+from app.layer2.scenario import (
     combined_oni,
     forecast_quarters,
     predicted_rain,
     quarter_phase,
 )
-from app.layer2.models import YIELD_REFERENCE, DepartureLine
 from app.layer2.train import HINDCAST_FIRST_YEAR, load_layer2_models
 
 REPORT_PATH = Path(__file__).resolve().parents[3] / "notebooks" / "yield_diagnostic.md"

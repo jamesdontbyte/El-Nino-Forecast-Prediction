@@ -3,7 +3,7 @@ import math
 import pandas as pd
 import pytest
 
-from app.layer2 import map_output, train
+from app.layer2 import map_output, scenario, train
 from app.layer2.features import load_lookup
 
 
@@ -23,7 +23,7 @@ def monthly(start: str, values: list[float]) -> pd.DataFrame:
 def test_quarter_phase_finds_el_nino_la_nina_and_neutral():
     # 2000: neutral all year. 2001: El Nino Jan-Jun (6 months). 2002: La Nina Jan-Jun.
     values = [0.0] * 12 + [1.0] * 6 + [0.0] * 6 + [-1.0] * 6 + [0.0] * 6
-    phases = map_output.quarter_phase(monthly("2000-01-01", values)).set_index(["year", "quarter"])["phase"]
+    phases = scenario.quarter_phase(monthly("2000-01-01", values)).set_index(["year", "quarter"])["phase"]
     assert phases[(2000, 1)] == "Neutral"
     assert phases[(2001, 1)] == "El Nino" and phases[(2001, 2)] == "El Nino"
     assert phases[(2002, 2)] == "La Nina"
@@ -34,11 +34,11 @@ def test_combined_oni_prefers_observed_and_crosses_the_year():
     enso = monthly("2026-07-01", [1.0, 1.0, 1.0])  # Q3 observed
     forecast = [{"month": m, "oni": 2.0} for m in
                 ["2026-09", "2026-10", "2026-11", "2026-12", "2027-01", "2027-02", "2027-03"]]
-    oni = map_output.combined_oni(enso, forecast).set_index(["year", "quarter"])
+    oni = scenario.combined_oni(enso, forecast).set_index(["year", "quarter"])
     assert oni.loc[(2026, 3), "oni"] == pytest.approx(1.0)  # September stays observed
     assert oni.loc[(2027, 1), "oni_prev"] == pytest.approx(2.0)  # Q1 uses last year's Q4
 
-    quarters = map_output.forecast_quarters(enso, map_output.combined_oni(enso, forecast))
+    quarters = scenario.forecast_quarters(enso, scenario.combined_oni(enso, forecast))
     assert quarters[["year", "quarter"]].values.tolist() == [[2026, 4], [2027, 1]]
     assert quarters["oni_prev"].iloc[0] == pytest.approx(1.0)  # Q4's last quarter is observed Q3
 
@@ -47,7 +47,7 @@ def test_forecast_quarter_without_last_quarter_is_an_error():
     enso = monthly("2026-08-01", [1.0, 1.0])  # Q3 incomplete, so Q4 has no last-quarter ONI
     forecast = [{"month": m, "oni": 2.0} for m in ["2026-10", "2026-11", "2026-12"]]
     with pytest.raises(ValueError):
-        map_output.forecast_quarters(enso, map_output.combined_oni(enso, forecast))
+        scenario.forecast_quarters(enso, scenario.combined_oni(enso, forecast))
 
 
 def test_every_shape_once_ncr_coloured_isabela_and_sga_grey():

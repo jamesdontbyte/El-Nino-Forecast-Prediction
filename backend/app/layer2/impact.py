@@ -23,13 +23,8 @@ from app.layer2.features import (
     normal_yield,
     oni_with_previous,
 )
-from app.layer2.map_output import (
-    PAST_EVENTS,
-    combined_oni,
-    dryness_colour,
-    forecast_quarters,
-    predicted_rain,
-)
+from app.layer2.map_output import PAST_EVENTS, dryness_colour
+from app.layer2.scenario import combined_oni, forecast_quarters, predicted_rain
 
 CROP_TYPES = ["Irrigated Palay", "Rainfed Palay", "Palay", "White Corn", "Yellow Corn", "Corn"]
 
