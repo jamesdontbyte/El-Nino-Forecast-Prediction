@@ -3,7 +3,7 @@ import type {
   Climatology,
   Forecast,
   Impact,
-  MapQuarter,
+  MapResponse,
   MunicipalMap,
   MunicipalShapes,
   MunicipalViewName,
@@ -44,14 +44,8 @@ export const getForecastForYear = (year: number) =>
 const yearParams = (year: number | null): Record<string, string> =>
   year === null ? {} : { year: String(year) };
 
-// The two 422 texts the back end sends when Layers 2 and 3 have nothing for the chosen year
-// (backend/app/api/forecast.py). They are expected limits, so the page shows them in grey, not red.
-export const isYearLimit = (message: string) =>
-  message.startsWith("No forecast for ") ||
-  message.startsWith("No honest crop hindcast before ");
-
 export const getMap = (year: number | null) =>
-  getJson<MapQuarter[]>(`/api/map?${new URLSearchParams(yearParams(year))}`);
+  getJson<MapResponse>(`/api/map?${new URLSearchParams(yearParams(year))}`);
 export const getShapes = () => getJson<Shapes>("/api/shapes");
 export const getMunicipalShapes = () =>
   getJson<MunicipalShapes>("/api/municipal_shapes");

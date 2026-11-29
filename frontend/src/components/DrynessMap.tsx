@@ -1,11 +1,13 @@
 import { geoJSON, type Layer, type PathOptions } from 'leaflet'
 import { useEffect, useMemo, useState } from 'react'
 import { GeoJSON, MapContainer, TileLayer, useMap } from 'react-leaflet'
-import { getMap, getMunicipalMap, getMunicipalShapes, getShapes, isYearLimit } from '../api'
+import { getMap, getMunicipalMap, getMunicipalShapes, getShapes } from '../api'
 import { colourInfo } from '../colours'
 import type {
-  Colour, MapQuarter, MapShape, MapViewName, MunicipalMap, MunicipalRow, MunicipalShapes, MunicipalViewName, Shapes,
+  Colour, MapQuarter, MapResponse, MapShape, MapViewName, MunicipalMap, MunicipalRow, MunicipalShapes,
+  MunicipalViewName, Shapes,
 } from '../types'
+import ModeLabel from './ModeLabel'
 import MunicipalLayer from './MunicipalLayer'
 
 const viewNames: Record<MapViewName, string> = {
@@ -39,8 +41,8 @@ const pastEventViews: MapViewName[] = ['el_nino_2015_16', 'el_nino_2023_24']
 
 // The chosen province (a crop province name, '' if none) gets a thick outline.
 // ImpactPage renders it with key={year}, so a new year also resets the chosen quarter, view and municipal data.
-function DrynessMap({ province, year, isHindcast }: { province: string; year: number | null; isHindcast: boolean }) {
-  const [data, setData] = useState<{ quarters: MapQuarter[]; shapes: Shapes } | null>(null)
+function DrynessMap({ province, year }: { province: string; year: number | null }) {
+  const [data, setData] = useState<(MapResponse & { shapes: Shapes }) | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [quarterIndex, setQuarterIndex] = useState(0)
   const [view, setView] = useState<MapViewName>('prediction')
@@ -51,7 +53,7 @@ function DrynessMap({ province, year, isHindcast }: { province: string; year: nu
   useEffect(() => {
     let ignore = false // see App.tsx: stops a cancelled effect run from setting state
     Promise.all([getMap(year), getShapes()])
-      .then(([quarters, shapes]) => { if (!ignore) setData({ quarters, shapes }) })
+      .then(([map, shapes]) => { if (!ignore) setData({ ...map, shapes }) })
       .catch((caught: Error) => { if (!ignore) setError(caught.message) })
     return () => { ignore = true }
   }, [year])
@@ -90,12 +92,10 @@ function DrynessMap({ province, year, isHindcast }: { province: string; year: nu
     [data],
   )
 
-  if (error) {
-    return isYearLimit(error)
-      ? <p className="text-gray-500">{error}</p>
-      : <p className="text-red-600">Could not load the map: {error}</p>
-  }
+  if (error) return <p className="text-red-600">Could not load the map: {error}</p>
   if (!data) return <p>Loading map...</p>
+
+  const isHindcast = data.mode === 'hindcast'
 
   const quarter = data.quarters[quarterIndex]
   const shownView = quarter.views[view]
@@ -131,6 +131,7 @@ function DrynessMap({ province, year, isHindcast }: { province: string; year: nu
   return (
     <section className="rounded-lg bg-white p-6 shadow-sm">
       <h2 className="text-lg font-semibold">Dryness map</h2>
+      <div className="mt-2"><ModeLabel label={data.mode_label} /></div>
       <div className="mt-3 flex flex-wrap gap-4">
         <label className="flex flex-col text-sm text-gray-500">
           Quarter
@@ -220,10 +221,11 @@ function DrynessMap({ province, year, isHindcast }: { province: string; year: nu
         </p>
       ) : (
         <p className="mt-3 text-sm text-gray-500">
-          Province prediction: each province is coloured by its predicted rainfall. The colours show only the
-          central (most likely) forecast, not its uncertainty.
-          {/* This caveat is about the live forecast's quarters, which a hindcast does not show. */}
-          {!isHindcast && ' The 2027 Q1 red count is likely exaggerated: read it as "most provinces near or below the red line".'}
+          {data.mode === 'historical_average'
+            ? 'Province prediction: each province is coloured by its average rainfall in past El Niño quarters. It is an average, not a forecast.'
+            : 'Province prediction: each province is coloured by its predicted rainfall. The colours show only the central (most likely) forecast, not its uncertainty.'}
+          {/* This caveat is about the live forecast's quarters, which the other modes do not show. */}
+          {data.mode === 'forecast' && ' The 2027 Q1 red count is likely exaggerated: read it as "most provinces near or below the red line".'}
         </p>
       )}
     </section>

@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { getSimulation, isYearLimit, type SimulationInput } from '../api'
+import { getSimulation, type SimulationInput } from '../api'
 import { colourInfo } from '../colours'
+import ModeLabel from '../components/ModeLabel'
 import type { Options, Simulation, SimulationOutcome, SimulationQuarter } from '../types'
 import { HindcastNote, YIELD_CAVEAT } from './ImpactPage'
 
@@ -70,9 +71,7 @@ function SimulationPage({ options, province, crop, year, irrigation, switching, 
 
       {!chosen && <p>Choose a province and crop.</p>}
       {chosen && !current && <p>Running the simulation (this takes a few seconds)...</p>}
-      {current?.error && (isYearLimit(current.error)
-        ? <p className="text-gray-500">{current.error}</p>
-        : <p className="text-red-600">Could not run the simulation: {current.error}</p>)}
+      {current?.error && <p className="text-red-600">Could not run the simulation: {current.error}</p>}
       {current?.simulation && <SimulationResults simulation={current.simulation} year={year} />}
     </div>
   )
@@ -82,7 +81,8 @@ export function SimulationResults({ simulation, year }: { simulation: Simulation
   return (
     <div className="space-y-6">
       <section className="rounded-lg bg-white p-6 shadow-sm">
-        <p className="font-medium">
+        <ModeLabel label={simulation.mode_label} />
+        <p className="mt-2 font-medium">
           What-if under stated assumptions: these numbers show what would happen to yields if the assumptions listed
           below hold. They are not a forecast.
         </p>

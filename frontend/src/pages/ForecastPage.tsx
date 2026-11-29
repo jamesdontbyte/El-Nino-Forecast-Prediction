@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getForecast, getForecastForYear } from '../api'
+import ModeLabel from '../components/ModeLabel'
 import type { Climatology, EventStatus, Forecast } from '../types'
 
 // Display names for the back end's model and status codes. An unknown model name is shown as sent.
@@ -21,10 +22,9 @@ const hindcastSuffix = ' (hindcast)'
 
 interface Props {
   year: number | null // the applied year from App; null means the live forecast
-  onHindcastYear: (year: number | null) => void // tells App which year came back as a hindcast, for the map
 }
 
-function ForecastPage({ year, onHindcastYear }: Props) {
+function ForecastPage({ year }: Props) {
   // Each result remembers the year it belongs to, so an old result or error never shows next to a new year.
   const [result, setResult] = useState<{ key: number | null; data?: Forecast | Climatology; error?: string } | null>(null)
   const current = result?.key === year ? result : null
@@ -34,20 +34,17 @@ function ForecastPage({ year, onHindcastYear }: Props) {
     let ignore = false
     const request = year === null ? getForecast() : getForecastForYear(year)
     request
-      .then((data) => {
-        if (ignore) return
-        setResult({ key: year, data })
-        onHindcastYear(data.mode === 'hindcast' ? year : null)
-      })
+      .then((data) => { if (!ignore) setResult({ key: year, data }) })
       .catch((caught: Error) => { if (!ignore) setResult({ key: year, error: caught.message }) })
     return () => { ignore = true }
-  }, [year, onHindcastYear])
+  }, [year])
 
   const data = current?.data
   return (
     <div className="space-y-6">
       {current?.error && <p className="text-red-600">Could not load the forecast: {current.error}</p>}
       {!current && <p>Loading forecast...</p>}
+      {data && <ModeLabel label={data.mode_label} />}
       {data && (data.mode === 'historical_average' ? <ClimatologyDetails climatology={data} /> : <ForecastDetails forecast={data} />)}
     </div>
   )

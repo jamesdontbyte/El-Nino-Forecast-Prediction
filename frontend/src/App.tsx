@@ -23,8 +23,6 @@ function App() {
   // The applied year; null means the live forecast. It changes only on Show, Enter or "Live forecast".
   const [year, setYear] = useState<number | null>(null);
   const [yearError, setYearError] = useState<string | null>(null);
-  // The year whose forecast came back as a hindcast. /api/map has no mode, so the map learns it from here.
-  const [hindcastYear, setHindcastYear] = useState<number | null>(null);
   // An empty string means nothing is chosen yet.
   const [province, setProvince] = useState("");
   const [crop, setCrop] = useState("");
@@ -56,8 +54,6 @@ function App() {
       previous[name] === value ? previous : { ...previous, [name]: value },
     );
   };
-
-  const isHindcast = year !== null && hindcastYear === year;
 
   return (
     <div className="min-h-screen bg-gray-50 text-gray-900">
@@ -170,10 +166,10 @@ function App() {
         </section>
 
         <PageSection title="El Niño forecast">
-          <ForecastPage year={year} onHindcastYear={setHindcastYear} />
+          <ForecastPage year={year} />
         </PageSection>
         <PageSection title="Impact on rainfall and crops">
-          <ImpactPage province={province} crop={crop} year={year} isHindcast={isHindcast} />
+          <ImpactPage province={province} crop={crop} year={year} />
         </PageSection>
         {options && (
           <PageSection title="Policy simulation (what-if)">

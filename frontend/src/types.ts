@@ -54,6 +54,9 @@ export interface Climatology {
   climatology: ClimatologyMonth[];
 }
 
+// The climate scenario's mode (specs/connected-inputs.md). Every Layer 2 and 3 response has it.
+export type Mode = "forecast" | "hindcast" | "historical_average";
+
 // GET /api/impact
 export type Colour = "green" | "yellow" | "red" | "grey";
 
@@ -62,6 +65,10 @@ export interface ImpactQuarter {
   oni: number;
   oni_prev: number;
   rain_pct: number;
+  // Smallest and largest rain of the rain model at the central ONI and the two band ends.
+  // Null in the historical average, which has no confidence range.
+  rain_low: number | null;
+  rain_high: number | null;
   colour: Colour;
   enough_data: boolean;
   // The three below are null when enough_data is false.
@@ -73,7 +80,8 @@ export interface ImpactQuarter {
 export interface Impact {
   province: string;
   crop: string;
-  mode: "forecast" | "hindcast";
+  mode: Mode;
+  mode_label: string;
   models_used: { rain: string; yield: string };
   training: Training | null; // null unless mode is "hindcast"
   quarters: ImpactQuarter[];
@@ -99,6 +107,12 @@ export interface MapQuarter {
   oni_prev: number;
   // year is null when no past year fits this quarter (for example el_nino_2023_24 in a Q2).
   views: Record<MapViewName, { year: number | null; shapes: MapShape[] }>;
+}
+
+export interface MapResponse {
+  mode: Mode;
+  mode_label: string;
+  quarters: MapQuarter[];
 }
 
 // GET /api/shapes
@@ -129,6 +143,8 @@ export interface MunicipalMap {
   quarter: string;
   view: MunicipalViewName;
   year: number | null;
+  mode: Mode;
+  mode_label: string;
   municipalities: MunicipalRow[];
 }
 
@@ -159,7 +175,8 @@ export interface SimulationQuarter {
 export interface Simulation {
   province: string;
   crop: string;
-  mode: "forecast" | "hindcast" | "replay";
+  mode: Mode | "replay";
+  mode_label: string;
   event: string | null; // the replayed event's label, null in forecast mode
   replay_note: string | null; // null in forecast mode
   training: Training | null; // null unless mode is "hindcast"

@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { getImpact, isYearLimit } from '../api'
+import { getImpact } from '../api'
 import { colourInfo } from '../colours'
 import DrynessMap from '../components/DrynessMap'
+import ModeLabel from '../components/ModeLabel'
 import type { Impact, ImpactQuarter, Training } from '../types'
 
 // "+1.2%" or "-4.5%", so a gain and a loss are easy to tell apart.
@@ -15,10 +16,9 @@ interface Props {
   province: string // '' means nothing chosen yet
   crop: string
   year: number | null // null means the live forecast
-  isHindcast: boolean // from the Forecast section, because /api/map has no mode
 }
 
-function ImpactPage({ province, crop, year, isHindcast }: Props) {
+function ImpactPage({ province, crop, year }: Props) {
   // Each result remembers which choice it belongs to. A result for an older choice is not shown,
   // so the page shows "Loading" after a change without having to clear anything.
   const [result, setResult] = useState<{ choice: string; impact?: Impact; error?: string } | null>(null)
@@ -42,12 +42,18 @@ function ImpactPage({ province, crop, year, isHindcast }: Props) {
   return (
     <div className="space-y-6">
       {!chosen && <p>Choose a province and crop.</p>}
-      {/* A year-limit message is left to the map below, which always shows it, so it appears once. */}
-      {chosen && error && !isYearLimit(error) && <p className="text-red-600">Could not load the impact: {error}</p>}
+      {chosen && error && <p className="text-red-600">Could not load the impact: {error}</p>}
       {chosen && !error && !impact && <p>Loading impact...</p>}
       {chosen && impact?.mode === 'hindcast' && <HindcastNote year={year} training={impact.training} />}
       {chosen && impact && (
         <>
+          <ModeLabel label={impact.mode_label} />
+          {impact.mode === 'historical_average' && (
+            <p className="text-sm text-gray-500">
+              Rain is the average of past El Niño quarters, not a forecast for {year}. The normal yield is the newest
+              trend in the crop data, not the trend for {year}.
+            </p>
+          )}
           <div className="grid gap-6 sm:grid-cols-2">
             {impact.quarters.map((quarter) => <QuarterCard key={quarter.quarter} quarter={quarter} />)}
           </div>
@@ -55,7 +61,7 @@ function ImpactPage({ province, crop, year, isHindcast }: Props) {
         </>
       )}
       {/* The key starts the map fresh for each year: its data, chosen quarter and municipal colours reset. */}
-      <DrynessMap key={year ?? 'live'} province={province} year={year} isHindcast={isHindcast} />
+      <DrynessMap key={year ?? 'live'} province={province} year={year} />
     </div>
   )
 }
@@ -96,6 +102,11 @@ export function QuarterCard({ quarter }: { quarter: ImpactQuarter }) {
         {colour.label}
       </p>
       <p className="mt-1">Province rainfall: {quarter.rain_pct.toFixed(1)}% of normal</p>
+      {quarter.rain_low !== null && quarter.rain_high !== null && (
+        <p className="text-sm text-gray-500">
+          Range {quarter.rain_low.toFixed(1)}% to {quarter.rain_high.toFixed(1)}% (from the ONI forecast range)
+        </p>
+      )}
       {/* When enough_data is true the back end always fills the three yield fields, hence the `!`. */}
       {quarter.enough_data ? (
         <>
