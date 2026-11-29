@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { ChevronRight } from "lucide-react";
 import { getForecast, getForecastForYear, getImpact, getMap, getOptions, getSimulation, type SimulationInput } from "./api";
 import ProvinceCropPicker from "./components/ProvinceCropPicker";
 import RiskGauges from "./components/RiskGauges";
@@ -42,6 +43,7 @@ function App() {
   // The simulation's Scenario: '' means the live forecast or the chosen year, otherwise a replay_events key.
   // It lives here because the summary row shows the same simulation run.
   const [event, setEvent] = useState("");
+  const [assumptionsOpen, setAssumptionsOpen] = useState(false);
 
   useEffect(() => {
     // In development, StrictMode runs effects twice. The flag stops the first call from setting state.
@@ -158,29 +160,53 @@ function App() {
               </label>
             </div>
 
-            <details>
-              <summary className="cursor-pointer text-sm text-muted-foreground">Assumptions</summary>
-              <div className="mt-3 flex flex-wrap gap-4">
-                {assumptionInputs.map((input) => (
-                  <label key={input.name} className="flex flex-col gap-1 text-sm text-muted-foreground">
-                    {input.label}
-                    {/* Uncontrolled: applied on blur or Enter only, so typing "0.25" does not start four runs. */}
-                    <Input
-                      type="number"
-                      min={0}
-                      max={input.max}
-                      step={input.step}
-                      defaultValue={input.initial}
-                      onBlur={(blur) => applyAssumption(input.name, blur.currentTarget.value)}
-                      onKeyDown={(key) => {
-                        if (key.key === "Enter") applyAssumption(input.name, key.currentTarget.value);
-                      }}
-                      className="w-40 bg-background"
-                    />
-                  </label>
-                ))}
+            <div>
+              <button
+                type="button"
+                aria-expanded={assumptionsOpen}
+                aria-controls="assumptions-panel"
+                onClick={() => setAssumptionsOpen((open) => !open)}
+                className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+              >
+                <ChevronRight
+                  className={`size-4 transition-transform motion-reduce:transition-none ${assumptionsOpen ? "rotate-90" : ""}`}
+                />
+                Assumptions
+              </button>
+              {/* Panel reveal (transitions.dev). The grid row grows from 0 to the panel's height, so a closed
+                  panel takes no space; inert stops a closed panel's inputs from being tabbed into. */}
+              <div
+                className={`grid transition-[grid-template-rows] duration-300 motion-reduce:transition-none ${assumptionsOpen ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}
+              >
+                <div className="overflow-hidden">
+                  <div
+                    id="assumptions-panel"
+                    inert={!assumptionsOpen}
+                    data-open={assumptionsOpen}
+                    className="t-panel-slide flex flex-wrap gap-4 p-1 pt-3"
+                  >
+                    {assumptionInputs.map((input) => (
+                      <label key={input.name} className="flex flex-col gap-1 text-sm text-muted-foreground">
+                        {input.label}
+                        {/* Uncontrolled: applied on blur or Enter only, so typing "0.25" does not start four runs. */}
+                        <Input
+                          type="number"
+                          min={0}
+                          max={input.max}
+                          step={input.step}
+                          defaultValue={input.initial}
+                          onBlur={(blur) => applyAssumption(input.name, blur.currentTarget.value)}
+                          onKeyDown={(key) => {
+                            if (key.key === "Enter") applyAssumption(input.name, key.currentTarget.value);
+                          }}
+                          className="w-40 bg-background"
+                        />
+                      </label>
+                    ))}
+                  </div>
+                </div>
               </div>
-            </details>
+            </div>
           </CardContent>
         </Card>
 

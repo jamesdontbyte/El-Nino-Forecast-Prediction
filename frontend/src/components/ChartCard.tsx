@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -21,6 +21,18 @@ export function ChartCard({
   title, description, action, loading, error, empty, errorPrefix = "Could not load", skeletonClassName = "h-64",
   className, children,
 }: Props) {
+  // Card resize: CSS cannot tween a height set by the content, so the content's measured height is
+  // set on the wrapper, and the .t-resize transition (index.css) tweens it.
+  const contentRef = useRef<HTMLDivElement>(null);
+  const [contentHeight, setContentHeight] = useState<number>();
+  useLayoutEffect(() => {
+    const content = contentRef.current;
+    if (!content) return;
+    const observer = new ResizeObserver(([entry]) => setContentHeight(entry.borderBoxSize[0].blockSize));
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, []);
+
   return (
     <Card className={cn("bg-muted/60", className)}>
       <CardHeader>
@@ -28,17 +40,19 @@ export function ChartCard({
         {description && <CardDescription>{description}</CardDescription>}
         {action && <CardAction>{action}</CardAction>}
       </CardHeader>
-      <CardContent className="space-y-4">
-        {error ? (
-          <p role="alert" className="text-sm text-destructive">{errorPrefix}: {error}</p>
-        ) : empty ? (
-          <p className="text-sm text-muted-foreground">{empty}</p>
-        ) : loading ? (
-          <Skeleton className={cn("w-full rounded-lg bg-background", skeletonClassName)} />
-        ) : (
-          children
-        )}
-      </CardContent>
+      <div className="t-resize overflow-hidden" style={{ height: contentHeight }}>
+        <CardContent ref={contentRef} className="space-y-4">
+          {error ? (
+            <p role="alert" className="text-sm text-destructive">{errorPrefix}: {error}</p>
+          ) : empty ? (
+            <p className="text-sm text-muted-foreground">{empty}</p>
+          ) : loading ? (
+            <Skeleton className={cn("w-full rounded-lg bg-background", skeletonClassName)} />
+          ) : (
+            children
+          )}
+        </CardContent>
+      </div>
     </Card>
   );
 }

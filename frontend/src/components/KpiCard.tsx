@@ -42,7 +42,9 @@ export function KpiCard({ title, subtitle, value, badge, loading, error, empty, 
         ) : (
           <>
             <div className="flex flex-wrap items-center gap-2">
-              <CardTitle className="text-3xl font-semibold tabular-nums">{value}</CardTitle>
+              <CardTitle className="text-3xl font-semibold tabular-nums">
+                {typeof value === "string" ? <PopNumber key={value} text={value} /> : value}
+              </CardTitle>
               {badge && (
                 <Badge className={`rounded-full ${toneClasses[badge.tone]}`} aria-label={badge.label}>
                   {badge.text}
@@ -54,5 +56,28 @@ export function KpiCard({ title, subtitle, value, badge, loading, error, empty, 
         )}
       </CardContent>
     </Card>
+  );
+}
+
+// Number pop-in (transitions.dev): each character rises in, the last two a little later.
+// The key on <PopNumber> remounts it when the text changes, which replays the CSS animation.
+function PopNumber({ text }: { text: string }) {
+  const characters = [...text];
+  return (
+    <span className="t-digit-group is-animating">
+      {/* Screen readers read this one piece of text; the animated spans are hidden from them. */}
+      <span className="sr-only">{text}</span>
+      {characters.map((character, index) => (
+        <span
+          key={index}
+          aria-hidden
+          className="t-digit"
+          data-stagger={index === characters.length - 2 ? "1" : index === characters.length - 1 ? "2" : undefined}
+        >
+          {/* A plain space would collapse inside inline-block spans, so use a non-breaking space (code 160). */}
+          {character === " " ? String.fromCharCode(160) : character}
+        </span>
+      ))}
+    </span>
   );
 }
