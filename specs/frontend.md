@@ -148,6 +148,15 @@ Plan:
 - Zoom (`ZoomToProvince`) is unchanged.
 - Mouse-wheel zoom is off (`scrollWheelZoom={false}`), so scrolling the page over the map scrolls the page. Zoom with the + and − buttons.
 
+**Browser check of the municipal prediction view (2026-11-29, `specs/municipal-forecast-map.md`): passed.** Desktop (1920 px) and phone width (390 px frame; the window was maximized, so the page was loaded in a 390 px frame, as in `specs/connected-inputs.md` section 9).
+- No year (live forecast, 2026 Q4): the map opens on "Prediction (province value) (2026)" with municipal shapes and province outlines. Tooltip "Laak (Davao de Oro): Province prediction: 65.7% of normal rain", the same as Davao de Oro's 65.7% in `/api/map`. In the Normal year view the same municipality shows its own rain (88.6%) without the "Province prediction" prefix.
+- 2015 (hindcast, 2015 Q2): mode badge "Hindcast: what the system would have said in March 2015"; 1,633 yellow and 9 grey.
+- 1990 (historical average, 1990 Q1): badge "Average of past El Niño years (1982-2026), not a forecast"; 6 green, 1,507 yellow, 120 red and 9 grey; the note says it is an average, not a forecast.
+- The 9 grey municipalities are the ones with no CHIRPS province, in every mode.
+- `/api/municipal_shapes` was downloaded once over three year changes.
+- Phone width: no sideways scroll (page 373 px wide inside the frame), map drawn, no loading or error text left. No console errors.
+- Known and unchanged: a tooltip that is already open when the view changes keeps its old text until the mouse leaves the shape and comes back (the text is read when the tooltip opens).
+
 ## 8. Limitations
 
 - OSM tiles need internet. The map still shows the coloured provinces without them.
