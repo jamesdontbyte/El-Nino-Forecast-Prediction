@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { getForecast, getForecastForYear, getImpact, getMap, getOptions, getSimulation, type SimulationInput } from "./api";
 import ProvinceCropPicker from "./components/ProvinceCropPicker";
+import RiskGauges from "./components/RiskGauges";
 import SummaryRow from "./components/SummaryRow";
 import TopBar from "./components/TopBar";
 import { Button } from "./components/ui/button";
@@ -194,6 +195,9 @@ function App() {
         </PageSection>
         <PageSection id="forecast" title="El Niño forecast">
           <ForecastPage forecast={forecast} />
+        </PageSection>
+        <PageSection id="risk" title="Dryness risk">
+          <RiskGauges impact={impact} chosen={chosen} />
         </PageSection>
         <PageSection id="impact" title="Impact on rainfall and crops">
           <ImpactPage impact={impact} map={map} chosen={chosen} province={province} year={year} />
