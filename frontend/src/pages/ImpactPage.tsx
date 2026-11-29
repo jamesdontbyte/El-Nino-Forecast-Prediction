@@ -7,6 +7,10 @@ import type { Impact, ImpactQuarter, Training } from '../types'
 // "+1.2%" or "-4.5%", so a gain and a loss are easy to tell apart.
 const signedPercent = (value: number) => `${value > 0 ? '+' : ''}${value.toFixed(1)}%`
 
+// Shown once per section with yield numbers (specs/yield-honesty.md). Update the years if the hindcast years change.
+export const YIELD_CAVEAT =
+  'Low confidence: in tests on 2002-2025, this yield model was not better than assuming no change (0%).'
+
 interface Props {
   province: string // '' means nothing chosen yet
   crop: string
@@ -43,9 +47,12 @@ function ImpactPage({ province, crop, year, isHindcast }: Props) {
       {chosen && !error && !impact && <p>Loading impact...</p>}
       {chosen && impact?.mode === 'hindcast' && <HindcastNote year={year} training={impact.training} />}
       {chosen && impact && (
-        <div className="grid gap-6 sm:grid-cols-2">
-          {impact.quarters.map((quarter) => <QuarterCard key={quarter.quarter} quarter={quarter} />)}
-        </div>
+        <>
+          <div className="grid gap-6 sm:grid-cols-2">
+            {impact.quarters.map((quarter) => <QuarterCard key={quarter.quarter} quarter={quarter} />)}
+          </div>
+          <p className="text-sm text-gray-500">{YIELD_CAVEAT}</p>
+        </>
       )}
       {/* The key starts the map fresh for each year: its data, chosen quarter and municipal colours reset. */}
       <DrynessMap key={year ?? 'live'} province={province} year={year} isHindcast={isHindcast} />
