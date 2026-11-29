@@ -1,12 +1,12 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
 interface Props {
   title: string;
   description?: ReactNode;
-  action?: ReactNode; // top-right control, for example a mode badge
+  action?: ReactNode; // shown under the title, for example a mode badge
   loading?: boolean;
   error?: string;
   empty?: string; // a message shown instead of the chart, for example "Choose a province and crop."
@@ -38,7 +38,8 @@ export function ChartCard({
       <CardHeader>
         <CardTitle>{title}</CardTitle>
         {description && <CardDescription>{description}</CardDescription>}
-        {action && <CardAction>{action}</CardAction>}
+        {/* Under the title, not in the corner: a long mode label would squeeze the title. */}
+        {action && <div className="pt-1">{action}</div>}
       </CardHeader>
       <div className="t-resize overflow-hidden" style={{ height: contentHeight }}>
         <CardContent ref={contentRef} className="space-y-4">

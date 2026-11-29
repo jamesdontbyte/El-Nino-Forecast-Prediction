@@ -76,7 +76,7 @@ function ClimatologyDetails({ climatology }: { climatology: Climatology }) {
           <BarChart data={rows} margin={{ left: -16, right: 8 }}>
             <CartesianGrid vertical={false} />
             <XAxis dataKey="month" tickLine={false} axisLine={false} />
-            <YAxis unit="%" domain={[0, 100]} tickLine={false} axisLine={false} />
+            <YAxis unit="%" domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} allowDataOverflow tickLine={false} axisLine={false} />
             <ChartTooltip
               cursor={false}
               content={({ active, payload }) =>
