@@ -130,7 +130,7 @@ The map output has colours by `map_psgc` but no geometry. The 88 province shapes
 ## 7. Municipal map (built 2026-11-26, clicked through in a browser 2026-11-28)
 
 Rules from the user:
-- The `normal`, `el_nino_2015_16` and `el_nino_2023_24` views are municipal. The `prediction` view stays per province and is labelled "Province prediction".
+- The `normal`, `el_nino_2015_16` and `el_nino_2023_24` views are municipal. (Changed 2026-11-29: all four views are municipal. In the `prediction` view each municipality shows its province's predicted rain % and colour, labelled "Prediction (province value)", and the tooltip says "Province prediction: X%". The 9 municipalities with no CHIRPS province are grey. Details: `specs/municipal-forecast-map.md`. Old rule: the `prediction` view stays per province and is labelled "Province prediction".)
 - Impact section cards: rain labelled "Province rainfall", yield labelled "Province estimate". The Simulation section's yields are labelled "What-if result" (changed 2026-11-29).
 - Yield caveat (2026-11-29, `specs/yield-honesty.md`), front end only, once per section: "Low confidence: in tests on 2002-2025, this yield model was not better than assuming no change (0%)." Once under the Impact quarter cards, and once at the top of the Simulation results under the what-if line. The Simulation section is titled "Policy simulation (what-if)".
 - A note under the map: municipal percentages can look very large in dry quarters, because the normal rain there is tiny (for example 300% of a 5 mm normal).
@@ -138,7 +138,7 @@ Rules from the user:
 Plan:
 - `types.ts`: `MunicipalShapes` and `MunicipalMap`. `api.ts`: `getMunicipalShapes()` and `getMunicipalMap(quarter, view)` (query string built with `URLSearchParams`).
 - `DrynessMap.tsx` and `components/MunicipalLayer.tsx`:
-  - Prediction view: the existing province layer, unchanged. The map still opens on it (user, 2026-11-26), also after a year change, because the map restarts for each year.
+  - Prediction view (changed 2026-11-29: now the municipal layer with the province value, no separate province fill layer; the municipal shapes are downloaded once per page load, kept in `api.ts`, so a year change does not download them again. Old text: the existing province layer, unchanged). The map still opens on it (user, 2026-11-26), also after a year change, because the map restarts for each year.
   - Municipal views: `/api/municipal_shapes` loaded once, the first time a municipal view is picked, with a loading message. `/api/municipal_map` fetched on each quarter or view change, with the ignore flag.
   - Municipal layer built once. On new data its colours change in place (`setStyle` through a ref), and the tooltip reads the latest values from a ref, so 1,642 shapes and tooltips are not rebuilt on every change. This replaces the `key` remount trick for this layer only.
   - Province borders from `/api/shapes` drawn on top as outlines only (no fill, `interactive: false`, so the municipal tooltips still work). This layer is keyed on the province, so the chosen province's thick outline moves (88 shapes, cheap).
