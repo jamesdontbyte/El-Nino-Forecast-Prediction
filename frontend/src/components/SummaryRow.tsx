@@ -2,7 +2,7 @@ import { Area, AreaChart } from "recharts";
 import { ChartContainer, type ChartConfig } from "@/components/ui/chart";
 import { signed, signedPercent } from "@/format";
 import { YIELD_CAVEAT } from "@/pages/ImpactPage";
-import type { Climatology, Forecast, Impact, Simulation } from "@/types";
+import type { Climatology, Forecast, Impact, Simulation, SimulationQuarter } from "@/types";
 import type { FetchState } from "@/useKeyedFetch";
 import { KpiCard, type Tone } from "./KpiCard";
 import ModeLabel from "./ModeLabel";
@@ -30,15 +30,16 @@ function SummaryRow({ forecast, impact, simulation, chosen, policiesOn }: Props)
 
   const quarters = impact.data?.quarters ?? [];
   const rainQuarter = quarters[0];
-  // The yield and policy cards use the same quarter: the first one with enough crop data.
+  // The yield card uses the first quarter with enough crop data.
   const yieldQuarter = quarters.find((quarter) => quarter.enough_data);
 
   const sim = simulation.data;
   const replay = sim?.mode === "replay";
-  const simQuarter = sim
-    ? (!replay && sim.quarters.find((quarter) => quarter.quarter === yieldQuarter?.quarter && quarter.with)) ||
-      sim.quarters.find((quarter) => quarter.with)
-    : undefined;
+  // The policy card uses the driest simulated quarter with a result, picked by rain, not by the result.
+  // Not the first quarter: policies never act in it (its crop is already planted), so it always shows 0.
+  const simQuarter = sim?.quarters
+    .filter((quarter) => quarter.with && quarter.without)
+    .reduce<SimulationQuarter | undefined>((driest, quarter) => (!driest || quarter.rain_pct < driest.rain_pct ? quarter : driest), undefined);
   const gain = simQuarter?.with && simQuarter.without
     ? simQuarter.with.avg_yield_change_pct - simQuarter.without.avg_yield_change_pct
     : null;
