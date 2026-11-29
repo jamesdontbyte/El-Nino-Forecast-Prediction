@@ -18,7 +18,6 @@ import math
 import numpy as np
 import pandas as pd
 
-from app.api.forecast import layer1_for_year
 from app.data.load_crops import load_crops
 from app.data.load_rainfall import load_rainfall
 from app.layer1_forecast.models import load_enso_monthly
@@ -245,23 +244,23 @@ def simulate(province: str, crop: str, irrigation: bool, switching: bool,
              year: int | None = None) -> dict:
     """Simulation for one province and crop from the saved models and data files (loaded once).
 
-    With `event` (a REPLAY_EVENTS key) it replays that past El Nino from observed rain and ONI
-    instead of using the live forecast. `year` is the optional target year (layer1_for_year);
-    the route never sends both.
+    With `event` (a REPLAY_EVENTS key) it replays that past El Nino from observed rain and ONI.
+    Otherwise every crop type reads one climate scenario for the optional target `year`
+    (app/layer2/scenario.py), so the simulation works in every mode. The route never sends both.
     """
     rain, crops, lookup = load_rainfall(), load_crops(), load_lookup()
     crop_types = dict.fromkeys([crop, IRRIGATED, RAINFED, "Corn"])  # keeps order, drops duplicates
 
     if event is None:
-        layer1_for_year(year)  # shortcut: only for its 422s, until the simulation reads the scenario (task h)
         scenario = climate_scenario(year)
-        mode, saved = scenario["mode"], scenario["models"]
+        mode, label, saved = scenario["mode"], scenario["mode_label"], scenario["models"]
         impacts = {crop_type: province_impact(province, crop_type, scenario, crops, lookup)
                    for crop_type in crop_types}
-        # A hindcast is made in March, when that year's own area is not known yet.
+        # A hindcast is made in March, when that year's own area is not known yet. The forecast and
+        # the historical average use the newest complete year.
         up_to_year = year - 1 if mode == "hindcast" else None
     else:
-        enso, mode = load_enso_monthly(), "replay"
+        enso, mode, label = load_enso_monthly(), "replay", f"Replay of {REPLAY_EVENTS[event]}"
         # The replay keeps the all-years yield model (decided), so it is in-sample (REPLAY_NOTE).
         saved = layer2_train.load_layer2_models(None)
         yield_model = saved["yield"]["model"]
@@ -272,6 +271,7 @@ def simulate(province: str, crop: str, irrigation: bool, switching: bool,
     return {
         "province": province,
         "mode": mode,
+        "mode_label": label,
         "event": None if event is None else REPLAY_EVENTS[event],
         "replay_note": None if event is None else REPLAY_NOTE,
         "training": saved["training"],

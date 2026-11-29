@@ -1,6 +1,6 @@
 """GET /api/forecast: the El Nino forecast from the saved model (layer1 spec, sections 2 and 12).
 
-Also layer1_for_year: the forecast for an optional year, shared by the Layer 2 and 3 routes.
+Also layer1_for_year: the forecast for an optional year, used by the climate scenario (app/layer2/scenario.py).
 
 The route never trains and never runs the ERA5 loader: it only reads era5_monthly.csv.
 Run `python -m app.layer1_forecast.train` from backend/ first.
@@ -22,6 +22,7 @@ router = APIRouter()
 
 # Yield rows start in 1997 (a normal yield needs 10 earlier years), and an honest hindcast needs
 # about 5 training years before the target year (specs/honest-hindcast.md), so the first year is 2002.
+# Earlier years use the historical average in Layers 2 and 3 (app/layer2/scenario.py, scenario_mode).
 FIRST_CROP_IMPACT_YEAR = 2002
 
 
@@ -111,16 +112,14 @@ def layer1_for_year(year: int | None = None) -> tuple[pd.DataFrame, list[dict], 
     """The ONI table, forecast_series and mode that Layers 2 and 3 use (layer2 spec, section 12).
 
     No year or a forecast-mode year: the full table and the live forecast. A hindcast year: the
-    table cut at its March anchor and that year's hindcast models. A historical-average year or a year
-    before 2002 gives 422. Missing files raise FileNotFoundError for the caller's 503.
+    table cut at its March anchor and that year's hindcast models. Missing files raise
+    FileNotFoundError for the caller's 503. A historical-average year has no forecast at all, so it
+    is a ValueError: the scenario (app/layer2/scenario.py) never calls this for one.
     """
-    if year is not None and year < FIRST_CROP_IMPACT_YEAR:
-        raise HTTPException(status_code=422, detail=f"No honest crop hindcast before {FIRST_CROP_IMPACT_YEAR}.")
     table = models.load_enso_monthly()
     mode = "forecast" if year is None else forecast_mode(year, table["date"].max())
     if mode == "historical_average":
-        raise HTTPException(status_code=422, detail=(
-            f"No forecast for {year} (only a historical average), so there is no crop impact or simulation."))
+        raise ValueError(f"No forecast for {year}: use the historical average (climate_scenario).")
     bundle = train.load_model(train.SAVED_MODELS_DIR)
     era5 = models.load_era5_monthly()
     if mode == "hindcast":

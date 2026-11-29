@@ -298,17 +298,18 @@ Built.
 Details of the shared helper and the hindcast cut are in `specs/layer2-impact.md` section 12.
 
 - **Parameter:** optional `year` (`ge=1960, le=2100`) on `GET /api/simulate`. No year gives the same result as today.
-- **Layer 2 input:** the same helper, `layer1_for_year`, and the same 422s: a climatology year, and a year before 2002 ("No honest crop hindcast before 2002.", 1997 before (changed 2026-11-28, `specs/honest-hindcast.md`)).
-- **Irrigated share in a hindcast:** `irrigated_share(up_to_year=year - 1)`, because that year's own area is not known in March.
+- **Layer 2 input (changed 2026-11-29, `specs/connected-inputs.md`):** one climate scenario per request (`climate_scenario(year)` in `backend/app/layer2/scenario.py`), read for every crop type. Every year from 1960 to 2100 gives a result: a hindcast from 2002, the forecast, or the historical average of El Niño years (1960 to 2001, and after the forecast). The earlier 422s ("No forecast for <year>" and "No honest crop hindcast before 2002.") are gone.
+- **Irrigated share in a hindcast:** `irrigated_share(up_to_year=year - 1)`, because that year's own area is not known in March. The forecast and the historical average use the newest complete year.
+- **Policies in every mode:** the toggles apply on top of the scenario with the same rules and the same fixed seed. In the historical average the quarters are Q1 to Q4 of the year, so Q1 gets no policy (already planted) and Q2 to Q4 do.
 - **`event` with `year`:** 422. A named replay and a target year do not mix.
 - **No palay area:** `irrigated_share` raises a ValueError when no year has complete palay area. The route turns it into a 422, not a 500.
-- **Response:** `mode` is `forecast` or `hindcast` (the existing `replay` value stays for `event`).
+- **Response:** `mode` is `forecast`, `hindcast` or `historical_average` (the existing `replay` value stays for `event`). `mode_label` is the plain text shown next to the result ("Replay of El Niño 2015-16" for a replay).
 - **Page:** no Run button. The simulation reruns whenever any input changes (province, crop, year, both toggles, the three assumptions, the scenario), except that a year change does not rerun it while the replay is chosen (the replay sends no year). The replay choice stays (section 11); in replay mode the page sends `event` without `year`.
 - **Only partly a hindcast (changed 2026-11-28, `specs/honest-hindcast.md`):** the Layer 2 input now uses the year's own models, trained only on data up to the year before (`specs/layer2-impact.md` section 12). But the crop gap table and the +3.6 irrigation gain come from all years (1997-2026) and stay fixed (decided). So a Layer 3 past-year result is only partly a hindcast, and must never be called a full hindcast. The page says so on the Simulation section.
 - **Tests** (`backend/tests/test_api_simulation.py`):
   - `year` omitted gives today's result.
   - A hindcast year gives quarters in that year.
-  - A climatology year and a year before 2002 give 422 (1990 and 2001 are checked).
+  - Every mode (changed 2026-11-29): forecast (no year, 2026, 2027) gives the same result twice; hindcast (2002, 2015, 2025) uses the irrigated share of the year before; the historical average (1990, 2001, 2028, 2040) has four quarters, no policy in Q1, pumps from Q2, the newest irrigated share, and the same result twice. 2101 gives 422.
   - A hindcast year has `training` set; no year has it null.
   - `event` with `year` gives 422.
-  - `crop=Palay&year=1990` gives 422, not 500.
+  - `crop=Palay&year=1990` gives a historical-average result, not 422 or 500.

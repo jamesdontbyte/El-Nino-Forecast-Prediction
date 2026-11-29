@@ -3,8 +3,9 @@
 - GET /api/simulate?province=...&crop=...&irrigation=...&switching=...: the outcome without and
   with the chosen policies. pump_share, switch_share and irrigation_gain are optional assumptions.
   The optional event (a key from /api/options replay_events) replays a past El Nino instead of
-  the live forecast. The optional year (1960 to 2100) picks the forecast like /api/forecast: a past
-  year gives a hindcast; a year after the forecast or before 2002 gives 422, and so does event with year.
+  the live forecast. The optional year (1960 to 2100) picks the climate scenario like the Layer 2
+  routes: a hindcast from 2002, the forecast, or the historical average of El Nino years. Every
+  year gives a result. Event together with year gives 422. The response has mode and mode_label.
 
 The route never trains. Run `python -m app.layer1_forecast.train` and `python -m app.layer2.train`
 from backend/ first. Files are read on every request, like the Layer 2 routes.

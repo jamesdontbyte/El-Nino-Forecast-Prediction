@@ -1,7 +1,8 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from app.simulation.simulate import IRRIGATION_GAIN_NOTE, REPLAY_NOTE
+from app.data.load_crops import load_crops
+from app.simulation.simulate import IRRIGATION_GAIN_NOTE, REPLAY_NOTE, irrigated_share
 from main import app
 from tests.test_api_layer2 import saved_models_exist
 
@@ -90,9 +91,40 @@ def test_year_omitted_is_forecast_and_past_year_is_hindcast(real_files):
     assert [q["quarter"] for q in result["quarters"]] == ["2015 Q2", "2015 Q3"]
 
 
-@pytest.mark.parametrize("year", [1990, 2001, 2040])  # before the first honest hindcast, and a climatology year
-def test_year_without_crop_impact_is_422(real_files, year):
-    response = client.get("/api/simulate", params=ANTIQUE | {"year": year})
-    if response.status_code == 503:
-        pytest.skip(response.json()["detail"])
-    assert response.status_code == 422
+@pytest.mark.parametrize("year", [None, 2026, 2027])
+def test_forecast_mode_is_the_same_twice(real_files, year):
+    params = ANTIQUE | ({} if year is None else {"year": year})
+    first = get_ok(params)
+    assert first["mode"] == "forecast" and first["mode_label"] == "Live forecast"
+    assert get_ok(params) == first  # the fixed seed gives the same farmers every time
+
+
+@pytest.mark.parametrize("year", [2002, 2015, 2025])
+def test_hindcast_uses_the_irrigated_share_of_the_year_before(real_files, year):
+    result = get_ok(ANTIQUE | {"year": year})
+    assert result["mode"] == "hindcast" and str(year) in result["mode_label"]
+    assert result["irrigated_share"] == round(irrigated_share(load_crops(), "Antique", year - 1)[0], 3)
+
+
+@pytest.mark.parametrize("year", [1990, 2001, 2028, 2040])
+def test_average_mode_simulates_every_quarter_with_policies_after_the_first(real_files, year):
+    result = get_ok(ANTIQUE | {"year": year})
+    assert result["mode"] == "historical_average"
+    assert result["mode_label"].startswith("Average of past El Niño years")
+    assert result["irrigated_share"] == round(irrigated_share(load_crops(), "Antique")[0], 3)  # newest year
+    quarters = result["quarters"]
+    assert [q["quarter"] for q in quarters] == [f"{year} Q{n}" for n in range(1, 5)]
+    assert all(q["enough_data"] and q["without"] and q["with"] for q in quarters)
+    assert quarters[0]["with"]["pumps_given"] == 0
+    assert any("already planted" in note for note in quarters[0]["notes"])
+    assert all(q["with"]["pumps_given"] > 0 for q in quarters[1:])
+    assert get_ok(ANTIQUE | {"year": year}) == result  # the fixed seed
+
+
+def test_replay_has_its_own_mode_label(real_files):
+    result = get_ok(ANTIQUE | {"event": "el_nino_2015_16"})
+    assert result["mode"] == "replay" and result["mode_label"] == "Replay of El Niño 2015-16"
+
+
+def test_year_2101_is_422():
+    assert client.get("/api/simulate", params=ANTIQUE | {"year": 2101}).status_code == 422
