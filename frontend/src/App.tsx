@@ -248,7 +248,7 @@ function App() {
 function PageSection({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
     // scroll-mt keeps the heading below the sticky top bar after a section link is clicked.
-    <section id={id} className="scroll-mt-20 space-y-4">
+    <section id={id} className="scroll-mt-28 space-y-4 sm:scroll-mt-20">
       <h2 className="text-2xl font-semibold">{title}</h2>
       {children}
     </section>
