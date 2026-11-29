@@ -1,17 +1,18 @@
 """Layer 2 routes (specs/layer2-impact.md):
 
 - GET /api/options: the provinces, crops and replay events (Layer 3) the front end can offer.
-- GET /api/map: the dryness map views for every forecast quarter.
+- GET /api/map: mode, mode_label and the dryness map views for every scenario quarter.
 - GET /api/impact?province=...&crop=...: rainfall and yield change for one province and crop.
-  The response's mode is "forecast" or "hindcast".
 - GET /api/shapes: the 88 map shapes as one GeoJSON FeatureCollection, built once and kept in memory.
 - GET /api/municipal_shapes: the 1,642 municipal shapes, built once and kept in memory.
 - GET /api/municipal_map?quarter=...&view=...: rain % and colour per municipality for one forecast
   quarter and one past-data view (normal, el_nino_2015_16, el_nino_2023_24). Needs
   `python -m app.layer2.municipal_rain` to have been run.
 
-/api/map, /api/impact and /api/municipal_map take an optional year (1960 to 2100), picked like
-/api/forecast: a past year gives a hindcast; a year after the forecast or before 2002 gives 422.
+/api/map, /api/impact and /api/municipal_map take an optional year (1960 to 2100). All three read
+the shared climate scenario (app/layer2/scenario.py): a past year from 2002 gives a hindcast, the
+forecast years give the forecast, and other years give the historical average of El Nino years.
+Each response has mode and mode_label.
 
 The routes never train. Run `python -m app.layer1_forecast.train` and `python -m app.layer2.train`
 from backend/ first. Files are read on every request, so retrained models are used without a restart.
@@ -45,7 +46,7 @@ def get_options() -> dict:
 
 
 @router.get("/api/map")
-def get_map(year: int | None = Query(None, ge=1960, le=2100)) -> list[dict]:
+def get_map(year: int | None = Query(None, ge=1960, le=2100)) -> dict:
     try:
         return load_map_views(year)
     except FileNotFoundError as missing:

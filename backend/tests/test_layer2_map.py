@@ -70,7 +70,7 @@ def test_map_views_from_saved_models():
     saved = joblib.load(paths[0])
     assert set(saved) >= {"model_name", "model"}
     try:
-        quarters = map_output.load_map_views()
+        quarters = map_output.load_map_views()["quarters"]
     except FileNotFoundError:
         pytest.skip("data files are missing (data is gitignored)")
 

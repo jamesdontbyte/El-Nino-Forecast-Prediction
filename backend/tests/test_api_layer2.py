@@ -83,14 +83,10 @@ def test_hindcast_uses_predicted_not_observed_rain_after_the_cut():
     assert [inputs["rain_pct_prev"] for inputs in yield_model.inputs] == [50.0, 70.0]  # Q1 observed, Q2 predicted
 
 
-def test_year_outside_the_map_range_is_422():
-    for year in [1980, 2040]:  # before crop data, and a historical-average year
-        for path, params in [("/api/map", {}),
-                             ("/api/municipal_map", {"quarter": "2015 Q3", "view": "normal"})]:
-            response = client.get(path, params=params | {"year": year})
-            if response.status_code == 503:
-                pytest.skip(response.json()["detail"])
-            assert response.status_code == 422, (path, year)
+@pytest.mark.parametrize("year", [1959, 2101])
+def test_map_year_outside_1960_to_2100_is_422(year):
+    for path, params in [("/api/map", {}), ("/api/municipal_map", {"quarter": "2015 Q3", "view": "normal"})]:
+        assert client.get(path, params=params | {"year": year}).status_code == 422, path
 
 
 @pytest.fixture
@@ -103,7 +99,9 @@ def test_map_route_with_real_files(real_files):
     response = client.get("/api/map")
     if response.status_code == 503:
         pytest.skip(response.json()["detail"])
-    quarters = response.json()
+    body = response.json()
+    assert body["mode"] == "forecast" and body["mode_label"] == "Live forecast"
+    quarters = body["quarters"]
     assert len(quarters) == 2
     for quarter in quarters:
         assert len(quarter["views"]) == 4
@@ -176,7 +174,8 @@ def test_map_hindcast_year_gives_that_years_quarters(real_files):
     response = client.get("/api/map", params={"year": 2015})
     if response.status_code == 503:
         pytest.skip(response.json()["detail"])
-    assert [quarter["quarter"] for quarter in response.json()] == ["2015 Q2", "2015 Q3"]
+    assert response.json()["mode"] == "hindcast"
+    assert [quarter["quarter"] for quarter in response.json()["quarters"]] == ["2015 Q2", "2015 Q3"]
 
 
 IMPACT = {"province": "Nueva Ecija", "crop": "Palay"}
@@ -228,7 +227,22 @@ def test_missing_hindcast_year_file_gives_503(real_files, monkeypatch):
     monkeypatch.setattr(layer2_train, "HINDCAST_DIR", "no_such_folder")
     for path, params in [("/api/impact", {"province": "Antique", "crop": "Palay", "year": 2015}),
                          ("/api/map", {"year": 2015}),
+                         ("/api/municipal_map", {"quarter": "2015 Q3", "view": "normal", "year": 2015}),
                          ("/api/simulate", {"province": "Antique", "crop": "Palay", "year": 2015})]:
         response = client.get(path, params=params)
         assert response.status_code == 503, path
         assert "app.layer2.train" in response.json()["detail"]
+
+
+@pytest.mark.parametrize("year, mode, quarters", [
+    (2026, "forecast", 2), (2027, "forecast", 2), (2002, "hindcast", 2), (2025, "hindcast", 2),
+    (1990, "historical_average", 4), (2001, "historical_average", 4), (2028, "historical_average", 4),
+    (2040, "historical_average", 4),
+])
+def test_map_every_mode_has_coloured_shapes(real_files, year, mode, quarters):
+    body = get_or_skip("/api/map", {"year": year})
+    assert body["mode"] == mode and len(body["quarters"]) == quarters
+    for quarter in body["quarters"]:
+        assert quarter["quarter"].startswith(str(year)) or mode == "forecast"
+        shapes = quarter["views"]["prediction"]["shapes"]
+        assert len(shapes) == 88 and sum(shape["colour"] == "grey" for shape in shapes) == 2

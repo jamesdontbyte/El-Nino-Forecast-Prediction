@@ -62,7 +62,7 @@ def test_municipal_shapes_and_map_match(real_files):
     provinces = {feature["properties"]["map_psgc"] for feature in features}
     assert provinces == set(load_lookup()["map_psgc"].str.zfill(10))  # every province shape has municipalities
 
-    province_map = {entry["quarter"]: entry for entry in client.get("/api/map").json()}
+    province_map = {entry["quarter"]: entry for entry in client.get("/api/map").json()["quarters"]}
     for quarter, entry in province_map.items():
         for view in municipal_map.MUNICIPAL_VIEWS:
             body = client.get("/api/municipal_map", params={"quarter": quarter, "view": view}).json()
@@ -78,3 +78,17 @@ def test_hindcast_year_reaches_the_municipal_map(real_files):
     assert client.get("/api/municipal_map", params=params).status_code == 422  # not a live forecast quarter
     body = client.get("/api/municipal_map", params=params | {"year": 2015}).json()
     assert body["year"] == 2015 and len(body["municipalities"]) == 1642
+    assert body["mode"] == "hindcast" and "2015" in body["mode_label"]
+
+
+@pytest.mark.parametrize("year, quarter, mode", [
+    (None, "2026 Q4", "forecast"), (2002, "2002 Q3", "hindcast"),
+    (2040, "2040 Q1", "historical_average"), (1990, "1990 Q4", "historical_average"),
+])
+def test_municipal_map_works_in_every_mode(real_files, year, quarter, mode):
+    params = {"quarter": quarter, "view": "normal"} | ({} if year is None else {"year": year})
+    response = client.get("/api/municipal_map", params=params)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["mode"] == mode and body["mode_label"] and len(body["municipalities"]) == 1642
+    assert body["year"] is not None  # the normal view always has a neutral year

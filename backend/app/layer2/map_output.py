@@ -1,7 +1,9 @@
 """Layer 2 map output: rainfall percent of normal and a dryness colour for every map shape.
 
-For each quarter the Layer 1 forecast covers, four views (decisions in specs/layer2-impact.md):
-- prediction: rainfall predicted by the saved rain model from the forecast ONI.
+For each quarter of the climate scenario (app/layer2/scenario.py), four views (decisions in
+specs/layer2-impact.md):
+- prediction: the scenario's rainfall (the rain model's prediction, or in the historical average
+  the mean of past El Nino quarters).
 - normal: observed rainfall in the latest year whose same quarter was neutral.
 - el_nino_2015_16 and el_nino_2023_24: observed rainfall for that quarter inside each event.
 
@@ -14,16 +16,9 @@ Needs the saved models: python -m app.layer1_forecast.train and python -m app.la
 
 import pandas as pd
 
-from app.api.forecast import layer1_for_year
 from app.data.load_rainfall import load_rainfall
-from app.layer2 import train as layer2_train
 from app.layer2.features import RAIN_TARGET, load_lookup
-from app.layer2.scenario import (
-    combined_oni,
-    forecast_quarters,
-    predicted_rain,
-    quarter_phase,
-)
+from app.layer2.scenario import climate_scenario, quarter_phase
 
 RED_MAX = 40.0  # PAGASA "way below normal": 40% of normal or less
 YELLOW_MAX = 80.0  # PAGASA "below normal": 41 to 80%
@@ -76,15 +71,13 @@ def latest_neutral_year(rain: pd.DataFrame, phases: pd.DataFrame, quarter: int) 
     return None if candidates.empty else int(candidates["year"].max())
 
 
-def map_views(enso: pd.DataFrame, forecast_series: list[dict], rain: pd.DataFrame,
-              lookup: pd.DataFrame, rain_model) -> list[dict]:
-    """All views for every forecast quarter, as plain dicts ready for JSON."""
-    quarters = forecast_quarters(enso, combined_oni(enso, forecast_series))
-    predicted = predicted_rain(quarters, sorted(rain["pcode"].unique()), rain_model)
-    phases = quarter_phase(enso)
+def map_views(scenario: dict, rain: pd.DataFrame, lookup: pd.DataFrame) -> list[dict]:
+    """All views for every scenario quarter, as plain dicts ready for JSON. `rain` is the observed rainfall."""
+    predicted = scenario["rain"]
+    phases = quarter_phase(scenario["enso"])
 
     output = []
-    for q in quarters.itertuples():
+    for q in scenario["quarters"].itertuples():
         this_quarter = predicted[(predicted["year"] == q.year) & (predicted["quarter"] == q.quarter)]
         views = {
             "prediction": {"year": int(q.year), "shapes": _shapes(lookup, this_quarter[["pcode", "rain_pct"]])},
@@ -101,15 +94,15 @@ def map_views(enso: pd.DataFrame, forecast_series: list[dict], rain: pd.DataFram
     return output
 
 
-def load_map_views(year: int | None = None) -> list[dict]:
-    """Map views from the saved models and the processed data. A past `year` gives a hindcast."""
-    enso, forecast_series, mode = layer1_for_year(year)
-    rain_model = layer2_train.load_layer2_models(year if mode == "hindcast" else None)["rain"]["model"]
-    return map_views(enso, forecast_series, load_rainfall(), load_lookup(), rain_model)
+def load_map_views(year: int | None = None) -> dict:
+    """The mode, its label and the map views for the climate scenario of the optional target year."""
+    scenario = climate_scenario(year)
+    return {"mode": scenario["mode"], "mode_label": scenario["mode_label"],
+            "quarters": map_views(scenario, load_rainfall(), load_lookup())}
 
 
 def main() -> None:
-    for quarter in load_map_views():
+    for quarter in load_map_views()["quarters"]:
         print(f"\n{quarter['quarter']}: ONI {quarter['oni']}, last quarter {quarter['oni_prev']}")
         for name, view in quarter["views"].items():
             counts = pd.Series([shape["colour"] for shape in view["shapes"]]).value_counts()
