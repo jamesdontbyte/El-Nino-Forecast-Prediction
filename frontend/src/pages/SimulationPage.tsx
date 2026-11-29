@@ -1,8 +1,8 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { getSimulation, type SimulationInput } from '../api'
+import type { ReactNode } from 'react'
 import { colourInfo } from '../colours'
 import ModeLabel from '../components/ModeLabel'
 import type { Options, Simulation, SimulationOutcome, SimulationQuarter } from '../types'
+import type { FetchState } from '../useKeyedFetch'
 import { HindcastNote, YIELD_CAVEAT } from './ImpactPage'
 
 // "+1.2%" or "-4.5%", so a gain and a loss are easy to tell apart.
@@ -17,40 +17,14 @@ const assumptionNames: Record<string, string> = {
 
 interface Props {
   options: Options
-  province: string // '' means nothing chosen yet
-  crop: string
+  simulation: FetchState<Simulation> // fetched in App, so the summary row shows the same run
+  chosen: boolean // province and crop both picked
   year: number | null // null means the live forecast
-  irrigation: boolean
-  switching: boolean
-  assumptions: Pick<SimulationInput, 'pump_share' | 'switch_share' | 'irrigation_gain'>
+  event: string // '' means the live forecast or the chosen year, otherwise a replay_events key
+  onEventChange: (event: string) => void
 }
 
-function SimulationPage({ options, province, crop, year, irrigation, switching, assumptions }: Props) {
-  // '' means the live forecast or the chosen year, otherwise a replay_events key. Local: it changes only the simulation.
-  const [event, setEvent] = useState('')
-  // Each result remembers the inputs it was run for, so an old result never shows as current.
-  const [result, setResult] = useState<{ choice: string; simulation?: Simulation; error?: string } | null>(null)
-
-  const chosen = province !== '' && crop !== ''
-  // A replay sends no year (the back end refuses both), so changing the year does not rerun a replay.
-  const sentYear = event === '' ? year : null
-  const choice = JSON.stringify([province, crop, sentYear, irrigation, switching, assumptions, event])
-  const current = result?.choice === choice ? result : null
-
-  useEffect(() => {
-    if (!chosen) return
-    // A run takes about 1.5 seconds and each change starts one; the flag only stops old results from showing.
-    let ignore = false
-    getSimulation({
-      province, crop, irrigation, switching, ...assumptions,
-      year: sentYear ?? undefined,
-      event: event || undefined,
-    })
-      .then((simulation) => { if (!ignore) setResult({ choice, simulation }) })
-      .catch((caught: Error) => { if (!ignore) setResult({ choice, error: caught.message }) })
-    return () => { ignore = true }
-  }, [chosen, choice, province, crop, sentYear, irrigation, switching, assumptions, event])
-
+function SimulationPage({ options, simulation, chosen, year, event, onEventChange }: Props) {
   return (
     <div className="space-y-6">
       <section className="rounded-lg bg-white p-6 shadow-sm">
@@ -58,7 +32,7 @@ function SimulationPage({ options, province, crop, year, irrigation, switching, 
           Scenario
           <select
             value={event}
-            onChange={(change) => setEvent(change.target.value)}
+            onChange={(change) => onEventChange(change.target.value)}
             className="mt-1 w-64 rounded border px-3 py-2 text-base text-gray-900"
           >
             <option value="">Live forecast or chosen year</option>
@@ -70,9 +44,9 @@ function SimulationPage({ options, province, crop, year, irrigation, switching, 
       </section>
 
       {!chosen && <p>Choose a province and crop.</p>}
-      {chosen && !current && <p>Running the simulation (this takes a few seconds)...</p>}
-      {current?.error && <p className="text-red-600">Could not run the simulation: {current.error}</p>}
-      {current?.simulation && <SimulationResults simulation={current.simulation} year={year} />}
+      {simulation.loading && <p>Running the simulation (this takes a few seconds)...</p>}
+      {simulation.error && <p className="text-red-600">Could not run the simulation: {simulation.error}</p>}
+      {simulation.data && <SimulationResults simulation={simulation.data} year={year} />}
     </div>
   )
 }

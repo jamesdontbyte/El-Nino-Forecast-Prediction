@@ -1,9 +1,9 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { getImpact } from '../api'
+import type { ReactNode } from 'react'
 import { colourInfo } from '../colours'
 import DrynessMap from '../components/DrynessMap'
 import ModeLabel from '../components/ModeLabel'
-import type { Impact, ImpactQuarter, Training } from '../types'
+import type { Impact, ImpactQuarter, MapResponse, Training } from '../types'
+import type { FetchState } from '../useKeyedFetch'
 
 // "+1.2%" or "-4.5%", so a gain and a loss are easy to tell apart.
 const signedPercent = (value: number) => `${value > 0 ? '+' : ''}${value.toFixed(1)}%`
@@ -13,39 +13,24 @@ export const YIELD_CAVEAT =
   'Low confidence: in tests on 2002-2025, this yield model was not better than assuming no change (0%).'
 
 interface Props {
-  province: string // '' means nothing chosen yet
-  crop: string
+  impact: FetchState<Impact> // fetched in App
+  map: FetchState<MapResponse> // fetched in App; DrynessMap shares the same cached request
+  chosen: boolean // province and crop both picked
+  province: string
   year: number | null // null means the live forecast
 }
 
-function ImpactPage({ province, crop, year }: Props) {
-  // Each result remembers which choice it belongs to. A result for an older choice is not shown,
-  // so the page shows "Loading" after a change without having to clear anything.
-  const [result, setResult] = useState<{ choice: string; impact?: Impact; error?: string } | null>(null)
-  const chosen = province !== '' && crop !== ''
-  const choice = `${province}|${crop}|${year}`
-  const current = result?.choice === choice ? result : null
-
-  useEffect(() => {
-    if (!chosen) return
-    // The flag stops an older, slower response from overwriting the result for a newer choice.
-    let ignore = false
-    getImpact(province, crop, year)
-      .then((impact) => { if (!ignore) setResult({ choice, impact }) })
-      .catch((caught: Error) => { if (!ignore) setResult({ choice, error: caught.message }) })
-    return () => { ignore = true }
-  }, [chosen, choice, province, crop, year])
-
-  const impact = current?.impact
-  const error = current?.error
+function ImpactPage({ impact: impactState, chosen, province, year }: Props) {
+  const impact = impactState.data
+  const error = impactState.error
 
   return (
     <div className="space-y-6">
       {!chosen && <p>Choose a province and crop.</p>}
-      {chosen && error && <p className="text-red-600">Could not load the impact: {error}</p>}
-      {chosen && !error && !impact && <p>Loading impact...</p>}
-      {chosen && impact?.mode === 'hindcast' && <HindcastNote year={year} training={impact.training} />}
-      {chosen && impact && (
+      {error && <p className="text-red-600">Could not load the impact: {error}</p>}
+      {impactState.loading && <p>Loading impact...</p>}
+      {impact?.mode === 'hindcast' && <HindcastNote year={year} training={impact.training} />}
+      {impact && (
         <>
           <ModeLabel label={impact.mode_label} />
           {impact.mode === 'historical_average' && (

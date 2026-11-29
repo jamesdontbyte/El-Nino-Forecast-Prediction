@@ -44,8 +44,20 @@ export const getForecastForYear = (year: number) =>
 const yearParams = (year: number | null): Record<string, string> =>
   year === null ? {} : { year: String(year) };
 
-export const getMap = (year: number | null) =>
-  getJson<MapResponse>(`/api/map?${new URLSearchParams(yearParams(year))}`);
+// Kept per year, so the heatmap and DrynessMap share one request. A failed request is dropped, so the next call tries again.
+const maps = new Map<number | null, Promise<MapResponse>>();
+export const getMap = (year: number | null) => {
+  if (!maps.has(year)) {
+    maps.set(
+      year,
+      getJson<MapResponse>(`/api/map?${new URLSearchParams(yearParams(year))}`).catch((error) => {
+        maps.delete(year);
+        throw error;
+      }),
+    );
+  }
+  return maps.get(year)!;
+};
 export const getShapes = () => getJson<Shapes>("/api/shapes");
 // Kept for the whole page load: DrynessMap restarts on every year change, and the shapes
 // (about 620 KB) never change. A failed download is dropped, so the next call tries again.

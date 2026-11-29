@@ -128,3 +128,9 @@
     @apply font-sans;
     }
 }
+/* Smooth scrolling for the top bar links, only for visitors who have not asked for reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}

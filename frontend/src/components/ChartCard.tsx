@@ -1,0 +1,62 @@
+import type { ReactNode } from "react";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
+
+interface Props {
+  title: string;
+  description?: ReactNode;
+  action?: ReactNode; // top-right control, for example a mode badge
+  loading?: boolean;
+  error?: string;
+  empty?: string; // a message shown instead of the chart, for example "Choose a province and crop."
+  errorPrefix?: string; // "Could not load the forecast"
+  skeletonClassName?: string; // height of the loading placeholder, about the chart's height
+  className?: string;
+  children?: ReactNode;
+}
+
+// One card for every chart: light grey, with the loading, empty and error states in one place.
+export function ChartCard({
+  title, description, action, loading, error, empty, errorPrefix = "Could not load", skeletonClassName = "h-64",
+  className, children,
+}: Props) {
+  return (
+    <Card className={cn("bg-muted/60", className)}>
+      <CardHeader>
+        <CardTitle>{title}</CardTitle>
+        {description && <CardDescription>{description}</CardDescription>}
+        {action && <CardAction>{action}</CardAction>}
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {error ? (
+          <p role="alert" className="text-sm text-destructive">{errorPrefix}: {error}</p>
+        ) : empty ? (
+          <p className="text-sm text-muted-foreground">{empty}</p>
+        ) : loading ? (
+          <Skeleton className={cn("w-full rounded-lg bg-background", skeletonClassName)} />
+        ) : (
+          children
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+// White mini-tile, used under charts as the legend and for small facts.
+export function Tile({ label, value, swatch, className }: {
+  label: string;
+  value: ReactNode;
+  swatch?: string; // a colour dot next to the label
+  className?: string;
+}) {
+  return (
+    <div className={cn("rounded-lg bg-background p-3", className)}>
+      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        {swatch && <span className="inline-block size-2.5 shrink-0 rounded-full" style={{ backgroundColor: swatch }} />}
+        {label}
+      </p>
+      <div className="mt-1 text-sm font-medium">{value}</div>
+    </div>
+  );
+}

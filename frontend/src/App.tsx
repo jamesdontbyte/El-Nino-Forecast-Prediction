@@ -1,10 +1,17 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { getOptions, type SimulationInput } from "./api";
+import { getForecast, getForecastForYear, getImpact, getMap, getOptions, getSimulation, type SimulationInput } from "./api";
 import ProvinceCropPicker from "./components/ProvinceCropPicker";
+import SummaryRow from "./components/SummaryRow";
+import TopBar from "./components/TopBar";
+import { Button } from "./components/ui/button";
+import { Card, CardContent } from "./components/ui/card";
+import { Input } from "./components/ui/input";
+import { Switch } from "./components/ui/switch";
 import ForecastPage from "./pages/ForecastPage";
 import ImpactPage from "./pages/ImpactPage";
 import SimulationPage from "./pages/SimulationPage";
 import type { Options } from "./types";
+import { useKeyedFetch } from "./useKeyedFetch";
 
 // The three simulation assumptions. Defaults and ranges match backend/app/api/simulation.py.
 const assumptionInputs = [
@@ -31,6 +38,9 @@ function App() {
   const [assumptions, setAssumptions] = useState<Assumptions>(() =>
     Object.fromEntries(assumptionInputs.map((input) => [input.name, input.initial])),
   );
+  // The simulation's Scenario: '' means the live forecast or the chosen year, otherwise a replay_events key.
+  // It lives here because the summary row shows the same simulation run.
+  const [event, setEvent] = useState("");
 
   useEffect(() => {
     // In development, StrictMode runs effects twice. The flag stops the first call from setting state.
@@ -47,151 +57,168 @@ function App() {
     };
   }, []);
 
+  // Each request runs when its choice string changes. The choice holds every input the request uses.
+  const chosen = province !== "" && crop !== "";
+  const forecast = useKeyedFetch(String(year), () => (year === null ? getForecast() : getForecastForYear(year)));
+  const impact = useKeyedFetch(chosen ? JSON.stringify([province, crop, year]) : null, () => getImpact(province, crop, year));
+  // getMap keeps one request per year, so this and the map inside the Impact section share it.
+  const map = useKeyedFetch(String(year), () => getMap(year));
+  // A replay sends no year (the back end refuses both), so changing the year does not rerun a replay.
+  const sentYear = event === "" ? year : null;
+  // A run takes about 1.5 seconds and each change starts one; the keyed result only stops old results from showing.
+  const simulation = useKeyedFetch(
+    chosen ? JSON.stringify([province, crop, sentYear, irrigation, switching, assumptions, event]) : null,
+    () =>
+      getSimulation({
+        province, crop, irrigation, switching, ...assumptions,
+        year: sentYear ?? undefined,
+        event: event || undefined,
+      }),
+  );
+
   const applyAssumption = (name: AssumptionName, text: string) => {
     const value = text.trim() === "" ? undefined : Number(text);
-    // Returning the same object when nothing changed means no new simulation run (about 1.5 seconds each).
-    setAssumptions((previous) =>
-      previous[name] === value ? previous : { ...previous, [name]: value },
-    );
+    // Returning the same object when nothing changed means no new simulation run.
+    setAssumptions((previous) => (previous[name] === value ? previous : { ...previous, [name]: value }));
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 text-gray-900">
-      <header className="border-b bg-white px-6 py-4">
-        <h1 className="mx-auto max-w-5xl text-xl font-semibold">
-          El Niño Impact on Philippine Agriculture
-        </h1>
-      </header>
-      <main className="mx-auto max-w-5xl space-y-10 p-6">
-        <section className="space-y-4 rounded-lg bg-white p-6 shadow-sm">
-          {/* noValidate: the year is checked below, so the browser's own pop-up does not appear. */}
-          <form
-            noValidate
-            onSubmit={(event) => {
-              event.preventDefault();
-              const typedYear = Number(yearText.trim());
-              // Same range as the back end's year parameter, so a bad year sends no request at all.
-              if (!Number.isInteger(typedYear) || typedYear < 1960 || typedYear > 2100) {
-                setYearError("Enter a whole year from 1960 to 2100.");
-                return;
-              }
-              setYearError(null);
-              setYear(typedYear);
-            }}
-            className="flex flex-wrap items-end gap-4"
-          >
-            <label className="flex flex-col text-sm text-gray-500">
-              Target year (optional)
-              <input
-                type="number"
-                value={yearText}
-                onChange={(event) => {
-                  setYearText(event.target.value);
-                  setYearError(null);
-                }}
-                className="mt-1 w-40 rounded border px-3 py-2 text-base text-gray-900"
-              />
-            </label>
-            <button
-              type="submit"
-              disabled={yearText.trim() === ""}
-              className="rounded bg-blue-600 px-6 py-2 text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-gray-300"
-            >
-              Show
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setYearText("");
+    <div className="min-h-screen bg-background text-foreground">
+      <TopBar />
+      <main className="mx-auto max-w-6xl space-y-10 px-4 py-6">
+        <Card className="bg-muted/60">
+          <CardContent className="space-y-4">
+            {/* noValidate: the year is checked below, so the browser's own pop-up does not appear. */}
+            <form
+              noValidate
+              onSubmit={(submit) => {
+                submit.preventDefault();
+                const typedYear = Number(yearText.trim());
+                // Same range as the back end's year parameter, so a bad year sends no request at all.
+                if (!Number.isInteger(typedYear) || typedYear < 1960 || typedYear > 2100) {
+                  setYearError("Enter a whole year from 1960 to 2100.");
+                  return;
+                }
                 setYearError(null);
-                setYear(null);
+                setYear(typedYear);
               }}
-              className="rounded border px-6 py-2 hover:bg-gray-50"
+              className="flex flex-wrap items-end gap-3"
             >
-              Live forecast
-            </button>
-          </form>
-          {yearError && <p className="text-sm text-red-600">{yearError}</p>}
+              <label className="flex flex-col gap-1 text-sm text-muted-foreground">
+                Target year (optional)
+                <Input
+                  type="number"
+                  value={yearText}
+                  onChange={(change) => {
+                    setYearText(change.target.value);
+                    setYearError(null);
+                  }}
+                  aria-invalid={yearError !== null}
+                  className="w-40 bg-background"
+                />
+              </label>
+              <Button type="submit" disabled={yearText.trim() === ""}>Show</Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setYearText("");
+                  setYearError(null);
+                  setYear(null);
+                }}
+              >
+                Live forecast
+              </Button>
+            </form>
+            {yearError && <p role="alert" className="text-sm text-destructive">{yearError}</p>}
 
-          {optionsError && (
-            <p className="text-red-600">
-              Could not load provinces and crops: {optionsError}
-            </p>
-          )}
-          {!options && !optionsError && <p>Loading provinces and crops...</p>}
-          {options && (
-            <ProvinceCropPicker
-              options={options}
-              province={province}
-              crop={crop}
-              onProvinceChange={setProvince}
-              onCropChange={setCrop}
-            />
-          )}
+            {optionsError && (
+              <p role="alert" className="text-sm text-destructive">Could not load provinces and crops: {optionsError}</p>
+            )}
+            {!options && !optionsError && <p className="text-sm text-muted-foreground">Loading provinces and crops...</p>}
+            {options && (
+              <ProvinceCropPicker
+                options={options}
+                province={province}
+                crop={crop}
+                onProvinceChange={setProvince}
+                onCropChange={setCrop}
+              />
+            )}
 
-          <div className="flex flex-wrap gap-6">
-            <label className="flex items-center gap-2">
-              <input type="checkbox" checked={irrigation} onChange={(event) => setIrrigation(event.target.checked)} />
-              Irrigation support (pumps for rainfed palay farmers)
-            </label>
-            <label className="flex items-center gap-2">
-              <input type="checkbox" checked={switching} onChange={(event) => setSwitching(event.target.checked)} />
-              Crop switching (rainfed palay to corn)
-            </label>
-          </div>
-
-          <details>
-            <summary className="cursor-pointer text-sm text-gray-500">Assumptions</summary>
-            <div className="mt-3 flex flex-wrap gap-4">
-              {assumptionInputs.map((input) => (
-                <label key={input.name} className="flex flex-col text-sm text-gray-500">
-                  {input.label}
-                  {/* Uncontrolled: applied on blur or Enter only, so typing "0.25" does not start four runs. */}
-                  <input
-                    type="number"
-                    min={0}
-                    max={input.max}
-                    step={input.step}
-                    defaultValue={input.initial}
-                    onBlur={(event) => applyAssumption(input.name, event.currentTarget.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter") applyAssumption(input.name, event.currentTarget.value);
-                    }}
-                    className="mt-1 w-40 rounded border px-3 py-2 text-base text-gray-900"
-                  />
-                </label>
-              ))}
+            <div className="flex flex-wrap gap-6 text-sm">
+              <label className="flex items-center gap-2">
+                <Switch checked={irrigation} onCheckedChange={setIrrigation} />
+                Irrigation support (pumps for rainfed palay farmers)
+              </label>
+              <label className="flex items-center gap-2">
+                <Switch checked={switching} onCheckedChange={setSwitching} />
+                Crop switching (rainfed palay to corn)
+              </label>
             </div>
-          </details>
-        </section>
 
-        <PageSection title="El Niño forecast">
-          <ForecastPage year={year} />
+            <details>
+              <summary className="cursor-pointer text-sm text-muted-foreground">Assumptions</summary>
+              <div className="mt-3 flex flex-wrap gap-4">
+                {assumptionInputs.map((input) => (
+                  <label key={input.name} className="flex flex-col gap-1 text-sm text-muted-foreground">
+                    {input.label}
+                    {/* Uncontrolled: applied on blur or Enter only, so typing "0.25" does not start four runs. */}
+                    <Input
+                      type="number"
+                      min={0}
+                      max={input.max}
+                      step={input.step}
+                      defaultValue={input.initial}
+                      onBlur={(blur) => applyAssumption(input.name, blur.currentTarget.value)}
+                      onKeyDown={(key) => {
+                        if (key.key === "Enter") applyAssumption(input.name, key.currentTarget.value);
+                      }}
+                      className="w-40 bg-background"
+                    />
+                  </label>
+                ))}
+              </div>
+            </details>
+          </CardContent>
+        </Card>
+
+        <PageSection id="summary" title="Summary">
+          <SummaryRow
+            forecast={forecast}
+            impact={impact}
+            simulation={simulation}
+            chosen={chosen}
+            policiesOn={irrigation || switching}
+          />
         </PageSection>
-        <PageSection title="Impact on rainfall and crops">
-          <ImpactPage province={province} crop={crop} year={year} />
+        <PageSection id="forecast" title="El Niño forecast">
+          <ForecastPage forecast={forecast} />
         </PageSection>
-        {options && (
-          <PageSection title="Policy simulation (what-if)">
+        <PageSection id="impact" title="Impact on rainfall and crops">
+          <ImpactPage impact={impact} map={map} chosen={chosen} province={province} year={year} />
+        </PageSection>
+        <PageSection id="simulation" title="Policy simulation (what-if)">
+          {options && (
             <SimulationPage
               options={options}
-              province={province}
-              crop={crop}
+              simulation={simulation}
+              chosen={chosen}
               year={year}
-              irrigation={irrigation}
-              switching={switching}
-              assumptions={assumptions}
+              event={event}
+              onEventChange={setEvent}
             />
-          </PageSection>
-        )}
+          )}
+        </PageSection>
       </main>
     </div>
   );
 }
 
-function PageSection({ title, children }: { title: string; children: ReactNode }) {
+function PageSection({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
-    <section className="space-y-4">
+    // scroll-mt keeps the heading below the sticky top bar after a section link is clicked.
+    <section id={id} className="scroll-mt-20 space-y-4">
       <h2 className="text-2xl font-semibold">{title}</h2>
       {children}
     </section>
