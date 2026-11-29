@@ -27,7 +27,7 @@ Report whether an El Niño is underway. If none, predict whether one is coming, 
 - `model_used`: the name of the model that produced the result
 - `era5_used`: true when the forecast used the ERA5 features, false when it used ONI only (section 13). Absent in climatology mode.
 
-**Optional target year (added later, see section 12):** `GET /api/forecast?year=YYYY`. Without `year`, the route works exactly as above. With `year`, the response also has `mode` (`hindcast`, `forecast`, or `climatology`) and `target_year`. This is the one exception to "the user does not pick the forecast date": the year is optional and the system still picks the anchor month, horizon, and model.
+**Optional target year (added later, see section 12):** `GET /api/forecast?year=YYYY`. Without `year`, the route works exactly as above. With `year`, the response also has `mode` (`hindcast`, `forecast`, or `historical_average`, called `climatology` before 2026-11-29) and `target_year`. Every response has `mode_label` (added 2026-11-29, `specs/connected-inputs.md`). This is the one exception to "the user does not pick the forecast date": the year is optional and the system still picks the anchor month, horizon, and model.
 
 ## 3. Label Definitions
 
@@ -203,7 +203,7 @@ Start and duration are derived from the forecast ONI series using the label rule
 | --- | --- | --- | --- |
 | `hindcast` | 1960 to 2025 | year before B's year | What the system would have forecast at the time, next to what really happened |
 | `forecast` | 2026 and 2027 | B's year to B+6's year | The normal forecast, unchanged |
-| `climatology` | 2028 to 2100 | after B+6's year | The historical average for each month, labelled as an average, not a forecast |
+| `historical_average` (was `climatology`) | 2028 to 2100 | after B+6's year | The historical average for each month, labelled as an average, not a forecast |
 
 Years outside 1960 to 2100 return 422 (FastAPI's "invalid input" error).
 
@@ -213,21 +213,24 @@ Years outside 1960 to 2100 return 422 (FastAPI's "invalid input" error).
 
 **Every response with `year` adds:**
 
-- `mode`: `hindcast`, `forecast`, or `climatology`
+- `mode`: `hindcast`, `forecast`, or `historical_average`
 - `target_year`: the year asked for
 - `note`: one sentence that says what the numbers are (for example "Average of 1950 to 2025, not a forecast.")
 
 **Fields by mode** (no year = the response today, unchanged):
 
-| Field | No year | `forecast` | `hindcast` | `climatology` |
+| Field | No year | `forecast` | `hindcast` | `historical_average` |
 | --- | --- | --- | --- | --- |
 | section 2 fields | yes | yes | yes, as known at the anchor month | absent |
 | `mode`, `target_year`, `note` | absent | yes | yes | yes |
 | `observed_oni` in each `forecast_series` month | absent | absent | yes | absent |
 | `era5_used` | yes | yes | yes | absent |
 | `climatology` (12 rows) | absent | absent | absent | yes |
+| `mode_label` | yes | yes | yes | yes |
 
-Absent means the key is not in the response, so the existing front-end types and the Layer 2 and 3 callers do not change. Climatology returns only `mode`, `target_year`, `note`, `model_used` ("climatology (no model)"), and `climatology`.
+Absent means the key is not in the response, so the existing front-end types and the Layer 2 and 3 callers do not change. Historical-average mode returns only `mode`, `target_year`, `note`, `mode_label`, `model_used` ("climatology (no model)"), and `climatology`.
+
+**Mode label (added 2026-11-29, `specs/connected-inputs.md`):** `mode_label` is plain text shown next to the result: "Live forecast" (no year or `forecast`), "Hindcast: what the system would have said in March {year}", or "Average of all years 1950-2025, not a forecast". Layer 1's average covers all years, not only El Niño years, so its label differs from the Layer 2 and 3 label ("Average of past El Niño years"). The mode was renamed from `climatology` to `historical_average` so all layers use one name.
 
 **Forecast mode:** the same fields as without `year`. The 6 forecast months may cover only part of the year (now October 2026 to March 2027). Months past B+6 are not filled in.
 
@@ -242,7 +245,7 @@ Absent means the key is not in the response, so the existing front-end types and
 - **Limits to state in the presentation:** the model type (linear regression) and the band RMSE were chosen and measured on 2009 to 2016, so hindcasts up to 2016 use a choice made with later data, and for 2009 to 2016 the band was measured on the same years. NOAA also recomputes past ONI with updated base periods and sea temperature data, so the inputs are slightly cleaner than what forecasters had at the time. ERA5 is a reanalysis made after the fact, so the same is true of the ERA5 inputs. The ERA5 decision (section 13) was also made on 2009 to 2016. No test can catch this.
 - **ERA5 normals in hindcasts (decided):** the live ERA5 anomalies use 1950 to 2008 normals, which include years after early hindcast years. So each hindcast year recomputes the normals from 1950 to the year before it (`train.hindcast_era5`), for both its training rows and its anchor row. A test checks that changing data from the hindcast year on does not change earlier anomalies. Chosen over noting it as a limit because it removes the leak with one call to the existing `add_anomalies`. Early years have few years of normals (10 for 1960), so their ERA5 anomalies are noisier.
 
-**Climatology mode:**
+**Historical-average mode (was climatology):**
 
 - Built from observed ONI, all full years 1950 to the year before B (now 1950 to 2025).
 - For each calendar month (January to December): `mean_oni`, and the share of years in El Niño, neutral, and La Niña status in that month (`el_nino_share`, `neutral_share`, `la_nina_share`, each 0 to 1).

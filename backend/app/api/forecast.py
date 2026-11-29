@@ -70,7 +70,19 @@ def forecast_mode(year: int, newest_month: pd.Timestamp) -> str:
         return "hindcast"
     if year <= last_forecast_month.year:
         return "forecast"
-    return "climatology"
+    return "historical_average"
+
+
+def mode_label(mode: str, year: int | None, average_of: str = "") -> str:
+    """The plain label shown next to every result (specs/connected-inputs.md, section 4).
+
+    `average_of` says what the historical average covers, for example "all years 1950-2025".
+    """
+    if mode == "hindcast":
+        return f"Hindcast: what the system would have said in March {year}"
+    if mode == "historical_average":
+        return f"Average of {average_of}, not a forecast"
+    return "Live forecast"
 
 
 def retrain_error(missing: str) -> HTTPException:
@@ -99,14 +111,14 @@ def layer1_for_year(year: int | None = None) -> tuple[pd.DataFrame, list[dict], 
     """The ONI table, forecast_series and mode that Layers 2 and 3 use (layer2 spec, section 12).
 
     No year or a forecast-mode year: the full table and the live forecast. A hindcast year: the
-    table cut at its March anchor and that year's hindcast models. A climatology year or a year
+    table cut at its March anchor and that year's hindcast models. A historical-average year or a year
     before 2002 gives 422. Missing files raise FileNotFoundError for the caller's 503.
     """
     if year is not None and year < FIRST_CROP_IMPACT_YEAR:
         raise HTTPException(status_code=422, detail=f"No honest crop hindcast before {FIRST_CROP_IMPACT_YEAR}.")
     table = models.load_enso_monthly()
     mode = "forecast" if year is None else forecast_mode(year, table["date"].max())
-    if mode == "climatology":
+    if mode == "historical_average":
         raise HTTPException(status_code=422, detail=(
             f"No forecast for {year} (only a historical average), so there is no crop impact or simulation."))
     bundle = train.load_model(train.SAVED_MODELS_DIR)
@@ -124,10 +136,11 @@ def get_forecast(year: int | None = Query(None, ge=1960, le=2100)) -> dict:
         table = models.load_enso_monthly()
         newest_month = table["date"].max()
         mode = None if year is None else forecast_mode(year, newest_month)
-        if mode == "climatology":
+        if mode == "historical_average":
             first_year, last_year = climatology_years(table)
             return {
                 "mode": mode, "target_year": year,
+                "mode_label": mode_label(mode, year, f"all years {first_year}-{last_year}"),
                 "note": f"Average of {first_year} to {last_year}, not a forecast.",
                 "model_used": "climatology (no model)", "climatology": climatology_rows(table),
             }
@@ -137,7 +150,7 @@ def get_forecast(year: int | None = Query(None, ge=1960, le=2100)) -> dict:
         raise retrain_error(missing.filename) from missing
 
     if mode is None:
-        return forecast_from_bundle(bundle, table, era5)
+        return forecast_from_bundle(bundle, table, era5) | {"mode_label": mode_label("forecast", None)}
     if mode == "hindcast":
         result = hindcast(bundle, table, era5, year)
         note = (f"What the model would have forecast in {train.hindcast_anchor(year):%B %Y}, "
@@ -147,4 +160,4 @@ def get_forecast(year: int | None = Query(None, ge=1960, le=2100)) -> dict:
         series = result["forecast_series"]
         note = (f"Forecast for {series[0]['month']} to {series[-1]['month']}; "
                 "months after that are not covered.")
-    return {**result, "mode": mode, "target_year": year, "note": note}
+    return {**result, "mode": mode, "target_year": year, "note": note, "mode_label": mode_label(mode, year)}

@@ -48,7 +48,7 @@ function ForecastPage({ year, onHindcastYear }: Props) {
     <div className="space-y-6">
       {current?.error && <p className="text-red-600">Could not load the forecast: {current.error}</p>}
       {!current && <p>Loading forecast...</p>}
-      {data && (data.mode === 'climatology' ? <ClimatologyDetails climatology={data} /> : <ForecastDetails forecast={data} />)}
+      {data && (data.mode === 'historical_average' ? <ClimatologyDetails climatology={data} /> : <ForecastDetails forecast={data} />)}
     </div>
   )
 }

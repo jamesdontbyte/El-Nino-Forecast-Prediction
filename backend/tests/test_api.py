@@ -17,10 +17,10 @@ from main import app
 
 SECTION_2_FIELDS = {
     "event_underway", "event_status", "start_month", "duration_months",
-    "duration_open_ended", "strength", "forecast_series", "model_used", "era5_used",
+    "duration_open_ended", "strength", "forecast_series", "model_used", "era5_used", "mode_label",
 }
 YEAR_FIELDS = {"mode", "target_year", "note"}
-CLIMATOLOGY_FIELDS = YEAR_FIELDS | {"model_used", "climatology"}
+AVERAGE_FIELDS = YEAR_FIELDS | {"model_used", "climatology", "mode_label"}
 
 
 @pytest.fixture
@@ -109,6 +109,7 @@ def test_hindcast_year_returns_anchor_forecast_with_observed_oni(client, tmp_pat
 
     assert set(body) == SECTION_2_FIELDS | YEAR_FIELDS
     assert body["mode"] == "hindcast"
+    assert body["mode_label"] == "Hindcast: what the system would have said in March 2015"
     assert body["target_year"] == 2015
     assert body["model_used"].endswith("(hindcast)")
     months = [month["month"] for month in body["forecast_series"]]
@@ -129,19 +130,20 @@ def test_forecast_year_returns_normal_forecast_with_note(client, tmp_path, table
     assert "2020-01 to 2020-06" in body["note"]
 
 
-def test_climatology_year_returns_only_climatology_fields(client, tmp_path, table):
+def test_average_year_returns_only_average_fields(client, tmp_path, table):
     save_small_model(tmp_path, table)
     body = client.get("/api/forecast?year=2050").json()
 
-    assert set(body) == CLIMATOLOGY_FIELDS
-    assert body["mode"] == "climatology"
+    assert set(body) == AVERAGE_FIELDS
+    assert body["mode"] == "historical_average"
+    assert body["mode_label"] == "Average of all years 2000-2018, not a forecast"
     assert body["model_used"] == "climatology (no model)"
     assert len(body["climatology"]) == 12
     assert body["note"] == "Average of 2000 to 2018, not a forecast."
 
 
 @pytest.mark.parametrize("year, mode", [
-    (2018, "hindcast"), (2019, "forecast"), (2020, "forecast"), (2021, "climatology"),
+    (2018, "hindcast"), (2019, "forecast"), (2020, "forecast"), (2021, "historical_average"),
 ])
 def test_mode_boundary_years(client, tmp_path, table, year, mode):
     save_small_model(tmp_path, table)
@@ -156,11 +158,11 @@ def test_year_outside_limits_returns_422(client, year):
 
 
 def test_forecast_mode_with_newest_month_in_june():
-    # B+6 is December of B's year, so the next year is already climatology.
+    # B+6 is December of B's year, so the next year is already historical_average.
     june = pd.Timestamp("2026-06-01")
     assert forecast_mode(2025, june) == "hindcast"
     assert forecast_mode(2026, june) == "forecast"
-    assert forecast_mode(2027, june) == "climatology"
+    assert forecast_mode(2027, june) == "historical_average"
 
 
 def test_forecast_mode_with_newest_month_in_december():
@@ -168,7 +170,7 @@ def test_forecast_mode_with_newest_month_in_december():
     december = pd.Timestamp("2026-12-01")
     assert forecast_mode(2026, december) == "forecast"
     assert forecast_mode(2027, december) == "forecast"
-    assert forecast_mode(2028, december) == "climatology"
+    assert forecast_mode(2028, december) == "historical_average"
 
 
 def test_old_model_file_without_hindcast_models(client, tmp_path, table):

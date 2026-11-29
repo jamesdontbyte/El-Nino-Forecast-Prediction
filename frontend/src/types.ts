@@ -30,6 +30,7 @@ export interface Forecast {
   forecast_series: ForecastMonth[];
   model_used: string;
   era5_used: boolean; // false: the ERA5 file is missing, so the ONI-only model ran
+  mode_label: string; // plain text shown next to the result, for example "Live forecast"
   mode?: "forecast" | "hindcast"; // the year fields are sent only when a year is asked for
   target_year?: number;
   note?: string;
@@ -45,7 +46,8 @@ export interface ClimatologyMonth {
   event_start_share: number; // share of years an El Niño event started in this month
 }
 export interface Climatology {
-  mode: "climatology";
+  mode: "historical_average";
+  mode_label: string;
   target_year: number;
   note: string;
   model_used: string;
