@@ -1,6 +1,6 @@
 # Connected Inputs: One Shared Climate Scenario
 
-**Status:** planned 2026-11-29, not built. Tasks are in `specs/tasks-connected-inputs.md`.
+**Status:** done 2026-11-29: built, tested (251 back-end tests pass) and checked in a browser (section 9). Tasks are in `specs/tasks-connected-inputs.md`.
 
 ## 1. Why
 
@@ -173,3 +173,14 @@ Other tests:
 - Start the server, confirm `/health` returns ok, then call the four routes with no year, 2015, 2040 and 1990.
 - From task i on, also run the front-end type check, lint and build.
 - Report any check that fails.
+
+## 9. Browser check (2026-11-29)
+
+Antique, Palay, irrigation on, at desktop width (1920 px) and phone width (390 px wide frame; the browser window could not be resized because it was maximized, so the page was loaded in a 390 px frame instead). For each year: every section showed a result, nothing was blank, no red error, no loading text left, no sideways scroll, the yield caveat was shown twice (Impact and Simulation), and there were four mode badges. No console errors.
+
+| Year | Forecast badge | Impact, map and simulation badge | Quarters | Rain range | Other |
+| --- | --- | --- | --- | --- | --- |
+| none | Live forecast | Live forecast | 2026 Q4, 2027 Q1 | shown | 2027 Q1 map note shown |
+| 2015 | Hindcast: ... March 2015 | Hindcast: ... March 2015 | 2015 Q2, Q3 | shown | 2015-16 view labelled "observed"; no 2027 Q1 note |
+| 2040 | Average of all years 1950-2025, not a forecast | Average of past El Niño years (1982-2026), not a forecast | 2040 Q1 to Q4 | not shown | map note says average, not a forecast; four simulation quarters |
+| 1990 | Hindcast: ... March 1990 | Average of past El Niño years (1982-2026), not a forecast | 1990 Q1 to Q4 | not shown | municipal "normal" view loads |
