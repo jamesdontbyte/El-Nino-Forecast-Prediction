@@ -1,13 +1,26 @@
 """The shared climate scenario for Layers 2 and 3 (specs/connected-inputs.md).
 
-The quarter helpers here turn the Layer 1 forecast into quarters and predicted rain. They moved
+climate_scenario(year) is built once per request. The impact, the maps and the simulation read
+their quarters, ONI and rain only from it. It is a plain dict:
+- year, province, crop: the inputs (province and crop are only carried along)
+- mode ("forecast" or "hindcast") and mode_label (plain text for the page)
+- enso: the ONI table as known "now" (cut at the March anchor for a hindcast)
+- quarters: year, quarter, oni, oni_prev
+- rain: year, quarter, pcode, rain_pct, rain_low, rain_high for every province
+- observed_rain: the rain known "now", for last quarter's rain
+- models: the Layer 2 bundle (rain, yield, training)
+
+The quarter helpers below turn the Layer 1 forecast into quarters and predicted rain. They moved
 from map_output.py unchanged, so the scenario can use them without an import cycle.
 """
 
 import pandas as pd
 
+from app.api.forecast import layer1_for_year, mode_label
+from app.data.load_rainfall import load_rainfall
 from app.layer1_forecast.labels import find_events
-from app.layer2.features import add_previous_quarter, quarterly_oni
+from app.layer2 import train as layer2_train
+from app.layer2.features import RAIN_TARGET, add_previous_quarter, quarterly_oni
 
 EVENT_MONTHS_NEEDED = 2  # decided: a quarter is El Nino (or La Nina) if 2 of its 3 months are in an event
 
@@ -78,3 +91,50 @@ def predicted_rain(quarters: pd.DataFrame, pcodes: list[str], rain_model) -> pd.
     # The model was trained with an int quarter and str pcode; other types are silently ignored.
     rows = rows.astype({"quarter": int, "pcode": str, "oni": float, "oni_prev": float})
     return rows.assign(rain_pct=rain_model.predict(rows))
+
+
+def known_rain(enso: pd.DataFrame, rain: pd.DataFrame) -> pd.DataFrame:
+    """Observed rain up to the last quarter in `enso`, so a hindcast never sees later rain."""
+    last = enso[["date", "oni"]].dropna()["date"].max()  # the same "now" as forecast_quarters
+    known = (rain["year"] < last.year) | ((rain["year"] == last.year) & (rain["quarter"] <= last.quarter))
+    return rain[known]
+
+
+def band_rain(enso: pd.DataFrame, forecast_series: list[dict], pcodes: list[str], rain_model) -> pd.DataFrame:
+    """Predicted rain at the central ONI, plus rain_low and rain_high over the three runs.
+
+    The runs are at the central ONI and the two band ends. The range is the smallest and largest
+    of all three: XGBoost does not always give more rain for a lower ONI, so the central value
+    can fall outside the two band-end values alone.
+    """
+    def rain_for(key: str) -> pd.Series:
+        series = [month | {"oni": month[key]} for month in forecast_series]
+        return predicted_rain(forecast_quarters(enso, combined_oni(enso, series)), pcodes, rain_model)["rain_pct"]
+
+    central = predicted_rain(forecast_quarters(enso, combined_oni(enso, forecast_series)), pcodes, rain_model)
+    runs = pd.concat([central["rain_pct"], rain_for("lower"), rain_for("upper")], axis=1)
+    return central.assign(rain_low=runs.min(axis=1), rain_high=runs.max(axis=1))
+
+
+def forecast_scenario(enso: pd.DataFrame, forecast_series: list[dict], rain: pd.DataFrame, rain_model) -> dict:
+    """The quarters, rain and observed rain of a forecast or hindcast scenario."""
+    quarters = forecast_quarters(enso, combined_oni(enso, forecast_series))
+    predicted = band_rain(enso, forecast_series, sorted(rain["pcode"].unique()), rain_model)
+    return {
+        "enso": enso,
+        "quarters": quarters[["year", "quarter", "oni", "oni_prev"]],
+        "rain": predicted[["year", "quarter", "pcode", "rain_pct", "rain_low", "rain_high"]],
+        "observed_rain": known_rain(enso, rain)[["year", "quarter", "pcode", RAIN_TARGET]],
+    }
+
+
+def climate_scenario(year: int | None = None, province: str | None = None, crop: str | None = None) -> dict:
+    """The scenario for an optional target year, from the saved models and data files.
+
+    Missing files raise FileNotFoundError, which the routes turn into a 503.
+    """
+    enso, forecast_series, mode = layer1_for_year(year)
+    models = layer2_train.load_layer2_models(year if mode == "hindcast" else None)
+    built = forecast_scenario(enso, forecast_series, load_rainfall(), models["rain"]["model"])
+    return {"year": year, "province": province, "crop": crop, "mode": mode,
+            "mode_label": mode_label(mode, year), "models": models} | built
