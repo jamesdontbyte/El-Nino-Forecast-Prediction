@@ -9,6 +9,7 @@ from app.layer2 import shapes
 from app.layer2 import train as layer2_train
 from app.layer2.features import load_lookup
 from app.layer2.impact import CROP_TYPES, last_quarter_rain, province_impact
+from app.layer2.scenario import forecast_scenario
 from main import app
 
 client = TestClient(app)
@@ -69,22 +70,22 @@ class RecordingYieldModel:
 def test_hindcast_uses_predicted_not_observed_rain_after_the_cut():
     # A table cut at March 2015, as in a 2015 hindcast. 2015 Q2 rain was really 999%, which must not leak.
     enso = pd.DataFrame({"date": pd.date_range("2014-01-01", "2015-03-01", freq="MS"), "oni": 0.5})
-    forecast_series = [{"month": f"2015-{month:02d}", "oni": 1.0} for month in range(4, 10)]
+    forecast_series = [{"month": f"2015-{month:02d}", "oni": 1.0, "lower": 0.5, "upper": 1.5} for month in range(4, 10)]
     rain = pd.DataFrame({"pcode": "P", "year": 2015, "quarter": [1, 2], "rain_pct_of_normal": [50.0, 999.0]})
     crops = pd.DataFrame([{"crop_type": "Palay", "province": "A", "year": year, "quarter": quarter,
                            "yield_t_per_ha": 4.0} for year in range(2005, 2015) for quarter in (2, 3)])
     lookup = pd.DataFrame({"crop_name": ["A"], "rain_pcode": ["P"]})
     yield_model = RecordingYieldModel()
-    entries = province_impact("A", "Palay", enso, forecast_series, rain, crops, lookup,
-                              FixedRainModel(), yield_model)
+    scenario = forecast_scenario(enso, forecast_series, rain, FixedRainModel()) | {
+        "mode": "hindcast", "models": {"yield": {"model": yield_model}}}
+    entries = province_impact("A", "Palay", scenario, crops, lookup)
     assert [entry["quarter"] for entry in entries] == ["2015 Q2", "2015 Q3"]
     assert [inputs["rain_pct_prev"] for inputs in yield_model.inputs] == [50.0, 70.0]  # Q1 observed, Q2 predicted
 
 
-def test_year_outside_the_impact_range_is_422():
-    for year in [1980, 2040]:  # before crop data, and a climatology year
-        for path, params in [("/api/impact", {"province": "Antique", "crop": "Palay"}),
-                             ("/api/map", {}),
+def test_year_outside_the_map_range_is_422():
+    for year in [1980, 2040]:  # before crop data, and a historical-average year
+        for path, params in [("/api/map", {}),
                              ("/api/municipal_map", {"quarter": "2015 Q3", "view": "normal"})]:
             response = client.get(path, params=params | {"year": year})
             if response.status_code == 503:
@@ -178,10 +179,49 @@ def test_map_hindcast_year_gives_that_years_quarters(real_files):
     assert [quarter["quarter"] for quarter in response.json()] == ["2015 Q2", "2015 Q3"]
 
 
-def test_impact_2001_is_422_with_the_honest_hindcast_message():
-    response = client.get("/api/impact", params={"province": "Antique", "crop": "Palay", "year": 2001})
-    assert response.status_code == 422
-    assert response.json()["detail"] == "No honest crop hindcast before 2002."
+IMPACT = {"province": "Nueva Ecija", "crop": "Palay"}
+
+
+def get_or_skip(path: str, params: dict) -> dict:
+    response = client.get(path, params=params)
+    if response.status_code == 503:
+        pytest.skip(response.json()["detail"])
+    assert response.status_code == 200, (path, params, response.text)
+    return response.json()
+
+
+@pytest.mark.parametrize("year", [None, 2026, 2027])
+def test_impact_forecast_mode_has_a_rain_range(real_files, year):
+    body = get_or_skip("/api/impact", IMPACT | ({} if year is None else {"year": year}))
+    assert body["mode"] == "forecast" and body["mode_label"] == "Live forecast"
+    assert len(body["quarters"]) == 2
+    for q in body["quarters"]:
+        assert q["rain_low"] <= q["rain_pct"] <= q["rain_high"]
+
+
+@pytest.mark.parametrize("year", [2002, 2015, 2025])
+def test_impact_hindcast_mode_uses_that_years_models(real_files, year):
+    body = get_or_skip("/api/impact", IMPACT | {"year": year})
+    assert body["mode"] == "hindcast" and str(year) in body["mode_label"]
+    assert [q["quarter"] for q in body["quarters"]] == [f"{year} Q2", f"{year} Q3"]
+    assert body["training"]["trained_up_to"] == year - 1
+    assert all(q["rain_low"] <= q["rain_pct"] <= q["rain_high"] for q in body["quarters"])
+
+
+@pytest.mark.parametrize("year", [1990, 2001, 2028, 2040])
+def test_impact_average_mode_fills_every_quarter(real_files, year):
+    body = get_or_skip("/api/impact", IMPACT | {"year": year})
+    assert body["mode"] == "historical_average"
+    assert body["mode_label"].startswith("Average of past El Niño years") and body["training"] is None
+    assert [q["quarter"] for q in body["quarters"]] == [f"{year} Q{n}" for n in range(1, 5)]
+    for q in body["quarters"]:
+        assert q["rain_low"] is None and q["rain_high"] is None
+        assert q["enough_data"] and q["yield_change_pct"] is not None  # the newest normal fills far years
+
+
+@pytest.mark.parametrize("year", [1959, 2101])
+def test_impact_year_outside_1960_to_2100_is_422(year):
+    assert client.get("/api/impact", params=IMPACT | {"year": year}).status_code == 422
 
 
 def test_missing_hindcast_year_file_gives_503(real_files, monkeypatch):

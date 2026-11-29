@@ -26,6 +26,7 @@ from app.layer2 import train as layer2_train
 from app.layer2.features import load_lookup
 from app.layer2.impact import province_impact, replay_impact
 from app.layer2.map_output import PAST_EVENTS
+from app.layer2.scenario import climate_scenario
 
 # Median yield change minus the Palay median in past El Nino quarters, in percentage points
 # (spec section 4). Grey (no rain data) has no gap.
@@ -252,11 +253,10 @@ def simulate(province: str, crop: str, irrigation: bool, switching: bool,
     crop_types = dict.fromkeys([crop, IRRIGATED, RAINFED, "Corn"])  # keeps order, drops duplicates
 
     if event is None:
-        enso, forecast_series, mode = layer1_for_year(year)
-        saved = layer2_train.load_layer2_models(year if mode == "hindcast" else None)
-        rain_model, yield_model = saved["rain"]["model"], saved["yield"]["model"]
-        impacts = {crop_type: province_impact(province, crop_type, enso, forecast_series,
-                                              rain, crops, lookup, rain_model, yield_model)
+        layer1_for_year(year)  # shortcut: only for its 422s, until the simulation reads the scenario (task h)
+        scenario = climate_scenario(year)
+        mode, saved = scenario["mode"], scenario["models"]
+        impacts = {crop_type: province_impact(province, crop_type, scenario, crops, lookup)
                    for crop_type in crop_types}
         # A hindcast is made in March, when that year's own area is not known yet.
         up_to_year = year - 1 if mode == "hindcast" else None

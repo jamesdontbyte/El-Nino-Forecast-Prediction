@@ -1,7 +1,8 @@
 """Layer 2 impact for one province and crop: rainfall and yield change per forecast quarter.
 
-For each quarter the Layer 1 forecast covers:
-- rain_pct: rainfall % of normal predicted by the saved rain model (and its dryness colour).
+For each quarter of the climate scenario (app/layer2/scenario.py, specs/connected-inputs.md):
+- rain_pct: rainfall % of normal from the scenario (and its dryness colour), with rain_low and
+  rain_high (null in the historical average).
 - yield_change_pct: predicted by the saved yield model from this and last quarter's rain % and ONI.
 - normal_yield_t_per_ha: the straight line through the 10 previous years, extended one year.
 - predicted_yield_t_per_ha: normal x (1 + change / 100).
@@ -12,10 +13,7 @@ Needs the saved models: python -m app.layer1_forecast.train and python -m app.la
 
 import pandas as pd
 
-from app.api.forecast import layer1_for_year
 from app.data.load_crops import load_crops
-from app.data.load_rainfall import load_rainfall
-from app.layer2 import train as layer2_train
 from app.layer2.features import (
     RAIN_TARGET,
     crop_pcodes,
@@ -24,7 +22,7 @@ from app.layer2.features import (
     oni_with_previous,
 )
 from app.layer2.map_output import PAST_EVENTS, dryness_colour
-from app.layer2.scenario import combined_oni, forecast_quarters, predicted_rain
+from app.layer2.scenario import climate_scenario
 
 CROP_TYPES = ["Irrigated Palay", "Rainfed Palay", "Palay", "White Corn", "Yellow Corn", "Corn"]
 
@@ -75,8 +73,14 @@ def cell_normals(crops: pd.DataFrame, province: str, crop: str, quarters: pd.Dat
     return {(int(y), int(q)): latest.get(int(q)) for y, q in zip(quarters["year"], quarters["quarter"])}
 
 
+def rounded(value) -> float | None:
+    return None if value is None or pd.isna(value) else round(float(value), 1)
+
+
 def impact_entries(quarter_rows: pd.DataFrame, observed: pd.DataFrame, normals: dict, yield_model) -> list[dict]:
     """One entry per row of `quarter_rows` (year, quarter, oni, oni_prev, rain_pct), in its order.
+
+    rain_low and rain_high are copied when `quarter_rows` has them (a replay has none).
 
     `observed` is the province's observed rainfall, used for last quarter's rain when it exists.
     """
@@ -88,6 +92,8 @@ def impact_entries(quarter_rows: pd.DataFrame, observed: pd.DataFrame, normals: 
             "oni": round(float(q.oni), 2),
             "oni_prev": round(float(q.oni_prev), 2),
             "rain_pct": None if pd.isna(rain_pct) else round(rain_pct, 1),
+            "rain_low": rounded(getattr(q, "rain_low", None)),
+            "rain_high": rounded(getattr(q, "rain_high", None)),
             "colour": dryness_colour(round(rain_pct, 1)),
             "enough_data": False,
             "yield_change_pct": None,
@@ -117,21 +123,19 @@ def impact_entries(quarter_rows: pd.DataFrame, observed: pd.DataFrame, normals: 
     return result
 
 
-def province_impact(province: str, crop: str, enso: pd.DataFrame, forecast_series: list[dict],
-                    rain: pd.DataFrame, crops: pd.DataFrame, lookup: pd.DataFrame,
-                    rain_model, yield_model) -> list[dict]:
-    """One entry per forecast quarter for the chosen province and crop.
+def province_impact(province: str, crop: str, scenario: dict, crops: pd.DataFrame, lookup: pd.DataFrame) -> list[dict]:
+    """One entry per scenario quarter for the chosen province and crop.
 
-    Observed rain after the last quarter in `enso` is ignored, so a hindcast (a cut `enso`)
-    uses its predicted rain, not the rain that really fell later.
+    The rain, the observed rain for last quarter and the yield model all come from the scenario,
+    so a hindcast never sees rain that fell after its anchor.
     """
     pcode = crop_pcodes(lookup).set_index("crop_name").loc[province, "rain_pcode"]
-    quarters = forecast_quarters(enso, combined_oni(enso, forecast_series))
-    predicted = predicted_rain(quarters, [pcode], rain_model)
-    last = enso[["date", "oni"]].dropna()["date"].max()  # the same "now" as forecast_quarters
-    known = (rain["year"] < last.year) | ((rain["year"] == last.year) & (rain["quarter"] <= last.quarter))
-    observed = rain[(rain["pcode"] == pcode) & known]
-    return impact_entries(predicted, observed, cell_normals(crops, province, crop, quarters), yield_model)
+    rain = scenario["rain"][scenario["rain"]["pcode"] == pcode].drop(columns="pcode")
+    rows = scenario["quarters"].merge(rain, on=["year", "quarter"], how="left")
+    observed = scenario["observed_rain"][scenario["observed_rain"]["pcode"] == pcode]
+    newest = scenario["mode"] == "historical_average"  # a far year uses the newest normal
+    normals = cell_normals(crops, province, crop, scenario["quarters"], newest=newest)
+    return impact_entries(rows, observed, normals, scenario["models"]["yield"]["model"])
 
 
 def replay_impact(province: str, crop: str, event: str, enso: pd.DataFrame, rain: pd.DataFrame,
@@ -150,20 +154,15 @@ def replay_impact(province: str, crop: str, event: str, enso: pd.DataFrame, rain
 
 
 def load_impact(province: str, crop: str, year: int | None = None) -> dict:
-    """Impact for one province and crop from the saved models and the data files.
-
-    `year` is the optional target year (layer1_for_year): a past year gives a hindcast.
-    """
-    enso, forecast_series, mode = layer1_for_year(year)
-    saved = layer2_train.load_layer2_models(year if mode == "hindcast" else None)
-    rain_saved, yield_saved = saved["rain"], saved["yield"]
-    quarters = province_impact(province, crop, enso, forecast_series, load_rainfall(),
-                               load_crops(), load_lookup(), rain_saved["model"], yield_saved["model"])
+    """Impact for one province and crop from the climate scenario for the optional target year."""
+    scenario = climate_scenario(year, province, crop)
+    saved = scenario["models"]
     return {
         "province": province,
         "crop": crop,
-        "mode": mode,
-        "models_used": {"rain": rain_saved["model_name"], "yield": yield_saved["model_name"]},
+        "mode": scenario["mode"],
+        "mode_label": scenario["mode_label"],
+        "models_used": {"rain": saved["rain"]["model_name"], "yield": saved["yield"]["model_name"]},
         "training": saved["training"],
-        "quarters": quarters,
+        "quarters": province_impact(province, crop, scenario, load_crops(), load_lookup()),
     }
