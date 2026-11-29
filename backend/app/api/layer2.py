@@ -6,7 +6,8 @@
 - GET /api/shapes: the 88 map shapes as one GeoJSON FeatureCollection, built once and kept in memory.
 - GET /api/municipal_shapes: the 1,642 municipal shapes, built once and kept in memory.
 - GET /api/municipal_map?quarter=...&view=...: rain % and colour per municipality for one forecast
-  quarter and one past-data view (normal, el_nino_2015_16, el_nino_2023_24). Needs
+  quarter and one view: prediction (each municipality gets its province's value), normal,
+  el_nino_2015_16 or el_nino_2023_24 (its own observed rain). Needs
   `python -m app.layer2.municipal_rain` to have been run.
 
 /api/map, /api/impact and /api/municipal_map take an optional year (1960 to 2100). All three read

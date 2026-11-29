@@ -9,6 +9,8 @@ from tests.test_api_layer2 import saved_models_exist
 
 client = TestClient(app)
 KALAYAAN = "1705321000"  # 0 km², far out at sea: the only municipality with no rain value
+OBSERVED_VIEWS = ["normal", "el_nino_2015_16", "el_nino_2023_24"]
+NO_PROVINCE_RAIN = {"0990100000", "1999900000"}  # City of Isabela and the Special Geographic Area
 
 
 def test_municipal_rows_use_pagasa_bands_and_null_for_no_value():
@@ -31,9 +33,24 @@ def test_municipal_rows_use_pagasa_bands_and_null_for_no_value():
     assert rows["1705300000"]["rain_pct"] is None and rows["1705300000"]["colour"] == "grey"
 
 
-def test_prediction_view_is_rejected_with_a_pointer_to_the_province_map():
-    response = client.get("/api/municipal_map", params={"quarter": "2026 Q4", "view": "prediction"})
-    assert response.status_code == 422 and "/api/map" in response.json()["detail"]
+def test_prediction_rows_take_the_province_shape_value():
+    rain = pd.DataFrame({
+        "adm3_psgc": ["0000000001", "0000000002", "0000000003"],
+        "map_psgc": ["0102800000", "0102800000", "1999900000"],
+        "year": [2025, 2025, 2025], "quarter": [4, 4, 4], "rain_pct_of_normal": [10.0, 200.0, 50.0],
+    })
+    lookup = pd.DataFrame({"map_psgc": ["102800000", "1999900000"], "crop_name": ["Ilocos Norte", None]})
+    shapes = [{"map_psgc": "102800000", "rain_pct": 75.3, "colour": "yellow"},
+              {"map_psgc": "1999900000", "rain_pct": None, "colour": "grey"}]  # no CHIRPS province
+    rows = {row["adm3_psgc"]: row for row in municipal_map.prediction_rows(rain, lookup, shapes)}
+    assert [(row["rain_pct"], row["colour"]) for row in rows.values()] == [
+        (75.3, "yellow"), (75.3, "yellow"), (None, "grey")]  # their own observed rain is ignored
+    assert rows["0000000001"]["province"] == "Ilocos Norte"
+
+
+def test_unknown_view_is_422():
+    response = client.get("/api/municipal_map", params={"quarter": "2026 Q4", "view": "rainfall"})
+    assert response.status_code == 422 and "prediction" in response.json()["detail"]
 
 
 def test_missing_municipal_shapes_give_503(monkeypatch, tmp_path):
@@ -64,7 +81,7 @@ def test_municipal_shapes_and_map_match(real_files):
 
     province_map = {entry["quarter"]: entry for entry in client.get("/api/map").json()["quarters"]}
     for quarter, entry in province_map.items():
-        for view in municipal_map.MUNICIPAL_VIEWS:
+        for view in OBSERVED_VIEWS:
             body = client.get("/api/municipal_map", params={"quarter": quarter, "view": view}).json()
             assert body["year"] == entry["views"][view]["year"]  # same year as the province map
             rows = {row["adm3_psgc"]: row for row in body["municipalities"]}
@@ -92,3 +109,20 @@ def test_municipal_map_works_in_every_mode(real_files, year, quarter, mode):
     body = response.json()
     assert body["mode"] == mode and body["mode_label"] and len(body["municipalities"]) == 1642
     assert body["year"] is not None  # the normal view always has a neutral year
+
+
+@pytest.mark.parametrize("year", [None, 2015, 2040])  # forecast, hindcast, historical average
+def test_prediction_view_matches_the_province_map(real_files, year):
+    year_param = {} if year is None else {"year": year}
+    province_map = client.get("/api/map", params=year_param).json()
+    entry = province_map["quarters"][0]
+    by_shape = {shape["map_psgc"].zfill(10): shape for shape in entry["views"]["prediction"]["shapes"]}
+    body = client.get("/api/municipal_map",
+                      params={"quarter": entry["quarter"], "view": "prediction"} | year_param).json()
+    rows = body["municipalities"]
+    assert len({row["adm3_psgc"] for row in rows}) == 1642 and body["mode"] == province_map["mode"]
+    for row in rows:
+        shape = by_shape[row["map_psgc"]]
+        assert (row["rain_pct"], row["colour"]) == (shape["rain_pct"], shape["colour"])
+    grey = [row for row in rows if row["colour"] == "grey"]
+    assert len(grey) == 9 and {row["map_psgc"] for row in grey} == NO_PROVINCE_RAIN
