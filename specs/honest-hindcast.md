@@ -1,6 +1,6 @@
 # Honest Hindcast for Layers 2 and 3
 
-**Status:** built 2026-11-28. Measured: train 29 s in total, 24 hindcast files of 8.4 MB, simulation 1.1 to 1.4 s. Results: `notebooks/layer2_hindcast_accuracy.md`. Tasks are in `specs/tasks-honest-hindcast.md`. Section 10 (baseline comparison) built 2026-11-28. Section 11 (yield diagnostic) built 2026-11-28.
+**Status:** built 2026-11-28. Measured: train 29 s in total, 24 hindcast files of 8.4 MB, simulation 1.1 to 1.4 s. Results: `notebooks/layer2_hindcast_accuracy.md`. Tasks are in `specs/tasks-honest-hindcast.md`. Section 10 (baseline comparison) built 2026-11-28. Section 11 (yield diagnostic) built 2026-11-28. Sections 12 and 13 (second and third yield diagnostics) built 2026-11-28.
 
 ## 1. Why
 

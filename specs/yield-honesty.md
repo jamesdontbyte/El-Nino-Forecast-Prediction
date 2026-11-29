@@ -1,6 +1,6 @@
 # Yield honesty: caveats, what-if wording, evaluation slide
 
-**Status:** planned 2026-11-29, approved with changes the same day (front end only, once per section, "-" with a footnote on the slide). Built 2026-11-29. Browser check (Antique, Palay; live forecast and hindcast 2015; desktop and 390 px phone width): the caveat shows once in the Impact section and once at the top of the Simulation results, with the what-if line, the new title, labels and disclaimer; the text wraps inside the screen, no horizontal scroll, no console errors.
+**Status:** planned 2026-11-29, approved with changes the same day (front end only, once per section, "-" with a footnote on the slide). Built 2026-11-29. Browser check (Antique, Palay; live forecast and hindcast 2015; desktop and 390 px phone width): the caveat shows once in the Impact section and once at the top of the Simulation results, with the what-if line, the new title, labels and disclaimer; the text wraps inside the screen, no horizontal scroll, no console errors after the check started (errors from the first page load were not captured).
 
 ## 1. Why
 
