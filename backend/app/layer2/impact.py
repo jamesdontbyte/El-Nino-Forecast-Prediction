@@ -52,16 +52,27 @@ def last_quarter_rain(observed: pd.DataFrame, predicted: pd.DataFrame, year: int
     raise ValueError(f"No rainfall, observed or predicted, for {prev_year} Q{prev_quarter}.")
 
 
-def cell_normals(crops: pd.DataFrame, province: str, crop: str, quarters: pd.DataFrame) -> dict:
-    """Normal yield (t/ha) per forecast (year, quarter) for one province and crop. Missing means not enough data."""
+def cell_normals(crops: pd.DataFrame, province: str, crop: str, quarters: pd.DataFrame,
+                 newest: bool = False) -> dict:
+    """Normal yield (t/ha) per forecast (year, quarter) for one province and crop. Missing means not enough data.
+
+    With `newest` (the historical average), each quarter gets the newest normal of its calendar
+    quarter instead, because a far year (2040, or 1990) has no 10 years of crop data before it.
+    """
     cell = crops[(crops["province"] == province) & (crops["crop_type"] == crop)]
+    wanted = quarters[["year", "quarter"]]
+    if newest:
+        wanted = wanted.assign(year=int(crops["year"].max()) + 1)  # the trend line one year past the data
     have = set(zip(cell["year"], cell["quarter"]))
     # Forecast quarters not in the crop table yet (for example 2027 Q1) get an empty-yield row.
     extra = [{"crop_type": crop, "province": province, "year": y, "quarter": q, "yield_t_per_ha": float("nan")}
-             for y, q in zip(quarters["year"], quarters["quarter"]) if (y, q) not in have]
+             for y, q in zip(wanted["year"], wanted["quarter"]) if (y, q) not in have]
     cell = pd.concat([cell, pd.DataFrame(extra)], ignore_index=True)  # unique index for normal_yield
     cell = cell.assign(normal=normal_yield(cell))
-    return {(int(r.year), int(r.quarter)): r.normal for r in cell.itertuples()}
+    if not newest:
+        return {(int(r.year), int(r.quarter)): r.normal for r in cell.itertuples()}
+    latest = cell.dropna(subset=["normal"]).sort_values("year").groupby("quarter")["normal"].last()
+    return {(int(y), int(q)): latest.get(int(q)) for y, q in zip(quarters["year"], quarters["quarter"])}
 
 
 def impact_entries(quarter_rows: pd.DataFrame, observed: pd.DataFrame, normals: dict, yield_model) -> list[dict]:

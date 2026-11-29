@@ -3,12 +3,15 @@
 climate_scenario(year) is built once per request. The impact, the maps and the simulation read
 their quarters, ONI and rain only from it. It is a plain dict:
 - year, province, crop: the inputs (province and crop are only carried along)
-- mode ("forecast" or "hindcast") and mode_label (plain text for the page)
+- mode ("forecast", "hindcast" or "historical_average") and mode_label (plain text for the page)
 - enso: the ONI table as known "now" (cut at the March anchor for a hindcast)
 - quarters: year, quarter, oni, oni_prev
 - rain: year, quarter, pcode, rain_pct, rain_low, rain_high for every province
 - observed_rain: the rain known "now", for last quarter's rain
 - models: the Layer 2 bundle (rain, yield, training)
+
+historical_average (years before 2002 and after the forecast) uses no forecast at all: the mean
+observed rain and ONI of past El Nino quarters, for Q1 to Q4 of the target year.
 
 The quarter helpers below turn the Layer 1 forecast into quarters and predicted rain. They moved
 from map_output.py unchanged, so the scenario can use them without an import cycle.
@@ -16,11 +19,22 @@ from map_output.py unchanged, so the scenario can use them without an import cyc
 
 import pandas as pd
 
-from app.api.forecast import layer1_for_year, mode_label
+from app.api.forecast import (
+    FIRST_CROP_IMPACT_YEAR,
+    forecast_mode,
+    layer1_for_year,
+    mode_label,
+)
 from app.data.load_rainfall import load_rainfall
 from app.layer1_forecast.labels import find_events
+from app.layer1_forecast.models import load_enso_monthly
 from app.layer2 import train as layer2_train
-from app.layer2.features import RAIN_TARGET, add_previous_quarter, quarterly_oni
+from app.layer2.features import (
+    RAIN_TARGET,
+    add_previous_quarter,
+    oni_with_previous,
+    quarterly_oni,
+)
 
 EVENT_MONTHS_NEEDED = 2  # decided: a quarter is El Nino (or La Nina) if 2 of its 3 months are in an event
 
@@ -128,13 +142,57 @@ def forecast_scenario(enso: pd.DataFrame, forecast_series: list[dict], rain: pd.
     }
 
 
+def average_scenario(year: int, enso: pd.DataFrame, rain: pd.DataFrame) -> dict:
+    """Q1 to Q4 of `year` from the mean of past El Nino quarters (specs/connected-inputs.md, section 4).
+
+    Per calendar quarter: the mean observed rain per province, the mean ONI, and the mean ONI of
+    the quarter before each sample. Only quarters with rainfall data count. The Q4 average is
+    also given as last year's Q4, so Q1 has a last quarter. No range: a spread of past years is
+    not a confidence range.
+    """
+    phases = quarter_phase(enso)
+    samples = phases.loc[phases["phase"] == "El Nino", ["year", "quarter"]]
+    samples = samples.merge(rain[["year", "quarter"]].drop_duplicates(), on=["year", "quarter"])
+    oni = oni_with_previous(enso).merge(samples, on=["year", "quarter"])
+    quarters = oni.groupby("quarter", as_index=False)[["oni", "oni_prev"]].mean().assign(year=year)
+    by_cell = rain.merge(samples, on=["year", "quarter"]).groupby(["pcode", "quarter"], as_index=False)
+    average = by_cell[RAIN_TARGET].mean()
+    first, last = int(samples["year"].min()), int(samples["year"].max())
+    no_range = float("nan")
+    return {
+        "enso": enso,
+        "quarters": quarters[["year", "quarter", "oni", "oni_prev"]],
+        "rain": average.rename(columns={RAIN_TARGET: "rain_pct"}).assign(
+            year=year, rain_low=no_range, rain_high=no_range,
+        )[["year", "quarter", "pcode", "rain_pct", "rain_low", "rain_high"]],
+        "observed_rain": average[average["quarter"] == 4].assign(year=year - 1)[
+            ["year", "quarter", "pcode", RAIN_TARGET]],
+        "mode_label": mode_label("historical_average", year, f"past El Niño years ({first}-{last})"),
+    }
+
+
+def scenario_mode(year: int | None, newest_month: pd.Timestamp) -> str:
+    """forecast_mode, except that years before 2002 have no honest crop hindcast, so they use the average."""
+    if year is None:
+        return "forecast"
+    if year < FIRST_CROP_IMPACT_YEAR:
+        return "historical_average"
+    return forecast_mode(year, newest_month)
+
+
 def climate_scenario(year: int | None = None, province: str | None = None, crop: str | None = None) -> dict:
     """The scenario for an optional target year, from the saved models and data files.
 
     Missing files raise FileNotFoundError, which the routes turn into a 503.
     """
+    enso = load_enso_monthly()
+    mode = scenario_mode(year, enso["date"].max())
+    inputs = {"year": year, "province": province, "crop": crop, "mode": mode}
+    if mode == "historical_average":
+        # The average needs no forecast, so the Layer 1 model and the hindcast files are never read.
+        models = layer2_train.load_layer2_models(None)
+        return inputs | {"models": models} | average_scenario(year, enso, load_rainfall())
     enso, forecast_series, mode = layer1_for_year(year)
     models = layer2_train.load_layer2_models(year if mode == "hindcast" else None)
     built = forecast_scenario(enso, forecast_series, load_rainfall(), models["rain"]["model"])
-    return {"year": year, "province": province, "crop": crop, "mode": mode,
-            "mode_label": mode_label(mode, year), "models": models} | built
+    return inputs | {"mode_label": mode_label(mode, year), "models": models} | built
