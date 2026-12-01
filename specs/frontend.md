@@ -177,7 +177,7 @@ Plan:
 - `/api/cropland` was downloaded once over two year changes (the map remounts on a year change).
 - Little farmland: NCR is not in the province list (no crop data), so Nueva Vizcaya was used instead: farmland only in the valleys, the rest faint.
 - The note ("Coloured areas show annual cropland ...") and the WorldCover credit show when the mask is drawn. At phone width the credit wraps onto three lines along the bottom of the map. No sideways scroll (373 px inside the frame). No console errors on page load.
-- Not checked in the browser: the fallback when `/api/cropland` gives 503 (full fill and the "Farmland mask unavailable" message). The 503 itself is tested in `backend/tests/test_cropland.py`.
+- Fallback when the mask is missing (checked in the browser 2026-12-01, desktop, no year, prediction view): with `data/processed/cropland_mask.geojson` moved aside, `/api/cropland` gave 503 and every other API call gave 200. The map coloured whole municipalities at full fill and showed "Farmland mask unavailable, so whole municipalities are coloured." under the map; the cropland note and the WorldCover credit did not show. No console errors or warnings on page load (only Vite and React DevTools info lines). The file was restored afterwards and the route gave 200 again. The 503 itself is tested in `backend/tests/test_cropland.py`.
 
 ## 8. Limitations
 
