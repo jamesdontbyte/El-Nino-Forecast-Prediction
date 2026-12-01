@@ -9,6 +9,8 @@
   quarter and one view: prediction (each municipality gets its province's value), normal,
   el_nino_2015_16 or el_nino_2023_24 (its own observed rain). Needs
   `python -m app.layer2.municipal_rain` to have been run.
+- GET /api/cropland: the farmland squares per municipality (visual mask only, specs/cropland-mask.md).
+  Needs `python -m app.layer2.cropland` to have been run.
 
 /api/map, /api/impact and /api/municipal_map take an optional year (1960 to 2100). All three read
 the shared climate scenario (app/layer2/scenario.py): a past year from 2002 gives a hindcast, the
@@ -20,8 +22,9 @@ from backend/ first. Files are read on every request, so retrained models are us
 """
 
 from fastapi import APIRouter, HTTPException, Query
+from fastapi.responses import FileResponse
 
-from app.layer2 import municipal_map, shapes
+from app.layer2 import cropland, municipal_map, shapes
 from app.layer2.features import load_lookup
 from app.layer2.impact import CROP_TYPES, load_impact, province_names
 from app.layer2.map_output import load_map_views
@@ -82,6 +85,16 @@ def get_municipal_map(quarter: str, view: str, year: int | None = Query(None, ge
                 f"Missing {missing.filename}. Run python -m app.layer2.municipal_rain from backend/ first."
             )) from missing
         raise missing_file(missing) from missing
+
+
+@router.get("/api/cropland")
+def get_cropland() -> FileResponse:
+    # The file is sent as it is (no JSON re-encoding of 12k rectangles); the gzip middleware compresses it.
+    path = cropland.OUTPUT_PATH  # read at call time, so a test can point it elsewhere
+    if not path.exists():
+        raise HTTPException(status_code=503, detail=(
+            f"Missing {path}. Run python -m app.layer2.cropland from backend/ first."))
+    return FileResponse(path, media_type="application/json")
 
 
 def check_province_and_crop(province: str, crop: str) -> None:

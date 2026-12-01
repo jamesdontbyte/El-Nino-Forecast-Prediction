@@ -1,5 +1,10 @@
-import numpy as np
+import gzip
 
+import numpy as np
+import pytest
+from fastapi.testclient import TestClient
+
+from app.layer2 import cropland, municipal_map
 from app.layer2.cropland import (
     count_cells,
     farmland_by_municipality,
@@ -8,6 +13,9 @@ from app.layer2.cropland import (
     rectangles,
     row_runs,
 )
+from main import app
+
+client = TestClient(app)
 
 
 def square(low_x, low_y, size):
@@ -56,3 +64,21 @@ def test_each_cell_goes_to_the_municipality_holding_its_centre():
     _, col0, mask = result["B"]
     assert mask.sum() == 2  # only the third column; A's cells are not counted twice
     assert all(col0 + col == 2 for col in np.nonzero(mask)[1])
+
+
+def test_missing_mask_gives_503_naming_the_command(monkeypatch, tmp_path):
+    monkeypatch.setattr(cropland, "OUTPUT_PATH", tmp_path / "cropland_mask.geojson")
+    response = client.get("/api/cropland")
+    assert response.status_code == 503 and "app.layer2.cropland" in response.json()["detail"]
+
+
+def test_real_mask_has_real_codes_and_fits_the_budget():
+    if not cropland.OUTPUT_PATH.exists():
+        pytest.skip("cropland mask is missing: run python -m app.layer2.cropland")
+    response = client.get("/api/cropland")
+    assert response.status_code == 200 and response.headers["content-encoding"] == "gzip"
+    codes = [feature["properties"]["adm3_psgc"] for feature in response.json()["features"]]
+    municipal = {feature["properties"]["adm3_psgc"]
+                 for feature in municipal_map.load_municipal_shapes()["features"]}
+    assert len(codes) == len(set(codes)) and set(codes) <= municipal
+    assert len(gzip.compress(response.content)) <= 150 * 1024  # budget, specs/cropland-mask.md section 4

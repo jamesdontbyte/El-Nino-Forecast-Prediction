@@ -49,6 +49,7 @@ Cells are squares, so farmland edges look blocky at close zoom and can spill up 
 - `GET /api/cropland`: returns the saved file as it is (`FileResponse`), so FastAPI does not convert thousands of rectangles to JSON on every request, and a re-run of the script shows without a server restart. The existing gzip middleware compresses it. The file path is read at call time, so a test can point it elsewhere.
 - Missing file: 503 naming `python -m app.layer2.cropland`, with its own branch like the one in `get_municipal_map` (the shared `missing_file` text is too generic).
 - It does not depend on quarter, view or year, so it downloads once per page load.
+- Built 2026-12-01 (`backend/app/api/layer2.py`). Measured: 134,587 bytes gzipped over the wire, about 0.4 s. Tests in `backend/tests/test_cropland.py`: 503 naming the command, and with the real file: gzip on, every code is one of the 1,642 municipal codes (no duplicates), within the 150 KB budget.
 
 ### Front end
 
