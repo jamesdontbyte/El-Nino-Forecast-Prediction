@@ -127,6 +127,9 @@ export type MunicipalShapes = FeatureCollection<
   { adm3_psgc: string; name: string; map_psgc: string }
 >;
 
+// GET /api/cropland: one feature per municipality with farmland (MultiPolygon of rectangles)
+export type Cropland = FeatureCollection<Geometry, { adm3_psgc: string }>;
+
 // GET /api/municipal_map
 export interface MunicipalRow {
   adm3_psgc: string; // 10-digit code, matches the shapes from /api/municipal_shapes

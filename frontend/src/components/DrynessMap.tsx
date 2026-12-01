@@ -1,13 +1,14 @@
 import { geoJSON, type PathOptions } from 'leaflet'
 import { useEffect, useMemo, useState } from 'react'
 import { GeoJSON, MapContainer, TileLayer, useMap } from 'react-leaflet'
-import { getMap, getMunicipalMap, getMunicipalShapes, getShapes } from '../api'
+import { getCropland, getMap, getMunicipalMap, getMunicipalShapes, getShapes } from '../api'
 import { colourInfo } from '../colours'
 import type {
-  Colour, MapQuarter, MapResponse, MapShape, MapViewName, MunicipalMap, MunicipalRow, MunicipalShapes, Shapes,
+  Colour, Cropland, MapQuarter, MapResponse, MapShape, MapViewName, MunicipalMap, MunicipalRow, MunicipalShapes, Shapes,
 } from '../types'
 import ModeLabel from './ModeLabel'
 import { ChartCard } from './ChartCard'
+import CroplandLayer from './CroplandLayer'
 import MunicipalLayer from './MunicipalLayer'
 
 const viewNames: Record<MapViewName, string> = {
@@ -49,6 +50,8 @@ function DrynessMap({ province, year }: { province: string; year: number | null 
   const [municipalShapes, setMunicipalShapes] = useState<MunicipalShapes | null>(null)
   const [municipalMap, setMunicipalMap] = useState<MunicipalMap | null>(null)
   const [municipalError, setMunicipalError] = useState<string | null>(null)
+  const [cropland, setCropland] = useState<Cropland | null>(null)
+  const [croplandFailed, setCroplandFailed] = useState(false)
 
   useEffect(() => {
     let ignore = false // see App.tsx: stops a cancelled effect run from setting state
@@ -66,6 +69,15 @@ function DrynessMap({ province, year }: { province: string; year: number | null 
     getMunicipalShapes()
       .then((shapes) => { if (!ignore) setMunicipalShapes(shapes) })
       .catch((caught: Error) => { if (!ignore) setMunicipalError(caught.message) })
+    return () => { ignore = true }
+  }, [])
+
+  // The farmland mask (about 135 KB) downloads once per page load (kept in api.ts).
+  useEffect(() => {
+    let ignore = false
+    getCropland()
+      .then((mask) => { if (!ignore) setCropland(mask) })
+      .catch(() => { if (!ignore) setCroplandFailed(true) })
     return () => { ignore = true }
   }, [])
 
@@ -107,6 +119,7 @@ function DrynessMap({ province, year }: { province: string; year: number | null 
 
   // The colours on screen match the controls only once the matching rows have arrived.
   const municipalReady = municipalMap?.quarter === quarter.quarter && municipalMap.view === view
+  const croplandDrawn = municipalShapes !== null && cropland !== null
 
   return (
     <section className="rounded-xl bg-muted/60 p-4 ring-1 ring-foreground/10">
@@ -159,13 +172,16 @@ function DrynessMap({ province, year }: { province: string; year: number | null 
             rows={municipalRows}
             provinceNames={provinceNames}
             isPrediction={municipalMap?.view === 'prediction'}
+            filled={!croplandDrawn}
           />
         )}
+        {/* Mounted after the municipal shapes, because the canvas draws layers in the order they are added. */}
+        {croplandDrawn && <CroplandLayer cropland={cropland} rows={municipalRows} />}
         {/* Drawn before the municipal shapes arrive, so the map is not empty while they load. The key
-            changes when they arrive, so the outlines are rebuilt on top of them. 88 shapes, so
+            changes when they (or the farmland mask) arrive, so the outlines are rebuilt on top of them. 88 shapes, so
             rebuilding on a province change is cheap; that moves the thick outline. */}
         <GeoJSON
-          key={`outline|${province}|${municipalShapes ? 'over' : 'alone'}`}
+          key={`outline|${province}|${municipalShapes ? 'over' : 'alone'}|${croplandDrawn ? 'cropland' : ''}`}
           data={data.shapes}
           interactive={false}
           style={(feature) => outlineFor(feature?.properties.map_psgc ?? '')}
@@ -178,6 +194,9 @@ function DrynessMap({ province, year }: { province: string; year: number | null 
       )}
       {municipalError && (
         <p className="mt-2 text-destructive">Could not load the municipal map: {municipalError}</p>
+      )}
+      {croplandFailed && (
+        <p className="mt-2 text-sm text-muted-foreground">Farmland mask unavailable, so whole municipalities are coloured.</p>
       )}
 
       <div className="mt-3 flex flex-wrap gap-4 text-sm">
@@ -204,6 +223,12 @@ function DrynessMap({ province, year }: { province: string; year: number | null 
             : 'The colours show only the central (most likely) forecast, not its uncertainty.'}
           {/* This caveat is about the live forecast's quarters, which the other modes do not show. */}
           {data.mode === 'forecast' && ' The 2027 Q1 red count is likely exaggerated: read it as "most provinces near or below the red line".'}
+        </p>
+      )}
+      {croplandDrawn && (
+        <p className="mt-3 text-sm text-muted-foreground">
+          Coloured areas show annual cropland (ESA WorldCover 2021). Grey does not always mean no farming: coconut,
+          banana and some flooded rice fields are mapped as other land and appear grey.
         </p>
       )}
     </section>

@@ -1,6 +1,7 @@
 // One function per back-end route. The Vite proxy forwards /api to FastAPI (see vite.config.ts).
 import type {
   Climatology,
+  Cropland,
   Forecast,
   Impact,
   MapResponse,
@@ -70,6 +71,16 @@ export const getMunicipalShapes = () => {
     },
   );
   return municipalShapes;
+};
+// Kept for the whole page load like the municipal shapes: the mask never changes. A failed
+// download is dropped, so the next call tries again.
+let cropland: Promise<Cropland> | null = null;
+export const getCropland = () => {
+  cropland ??= getJson<Cropland>("/api/cropland").catch((error) => {
+    cropland = null;
+    throw error;
+  });
+  return cropland;
 };
 // URLSearchParams encodes the space in quarter labels such as "2026 Q4".
 export const getMunicipalMap = (
