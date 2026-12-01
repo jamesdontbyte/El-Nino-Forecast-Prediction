@@ -169,6 +169,16 @@ Plan:
 - Phone width: no sideways scroll (page 373 px wide inside the frame), map drawn, no loading or error text left. No console errors.
 - Known and unchanged: a tooltip that is already open when the view changes keeps its old text until the mouse leaves the shape and comes back (the text is read when the tooltip opens).
 
+**Browser check of the cropland mask (2026-12-01, `specs/cropland-mask.md`): passed.** Desktop (1920 px) and phone width (390 px frame, as above).
+- No year, Nueva Ecija, prediction view: the Central Luzon plain is solid yellow on the farmland squares; the mountains east and west have only the faint fill; the thick province outline stays on top. Tooltip over a farmland square: "Province prediction: 65.7% of normal rain", so hover reaches the municipal layer through the mask.
+- El Niño 2015-16 view, 2027 Q1: the squares take each municipality's own colour (red in parts of Pangasinan, green east of Cabanatuan). Tooltip after a new hover: "City of Palayan (Nueva Ecija): 81.3% of normal rain".
+- Camarines Sur (prediction): the Naga rice plain is solid yellow, the rest faint.
+- 2015 (hindcast) and 1990 (historical average): mask drawn, mode badges and notes as before.
+- `/api/cropland` was downloaded once over two year changes (the map remounts on a year change).
+- Little farmland: NCR is not in the province list (no crop data), so Nueva Vizcaya was used instead: farmland only in the valleys, the rest faint.
+- The note ("Coloured areas show annual cropland ...") and the WorldCover credit show when the mask is drawn. At phone width the credit wraps onto three lines along the bottom of the map. No sideways scroll (373 px inside the frame). No console errors on page load.
+- Not checked in the browser: the fallback when `/api/cropland` gives 503 (full fill and the "Farmland mask unavailable" message). The 503 itself is tested in `backend/tests/test_cropland.py`.
+
 ## 8. Limitations
 
 - OSM tiles need internet. The map still shows the coloured provinces without them.

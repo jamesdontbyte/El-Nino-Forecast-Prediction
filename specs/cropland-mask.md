@@ -1,6 +1,6 @@
 # Cropland mask on the dryness map (planned 2026-12-01, not built)
 
-Status: approved 2026-12-01 with the proposed defaults for D1 to D6 and the user's note wording; being built (`specs/tasks-cropland-mask.md`). Reviewed by two sub-agents (back end, front end) on 2026-12-01; their fixes are folded in. This is step 3 of the map upgrade (`specs/layer2-impact.md`, section 11) and closes section 10, item 4 (cropland source).
+Status: built and browser-checked 2026-12-01 (approved with the proposed defaults for D1 to D6 and the user's note wording; `specs/tasks-cropland-mask.md`). Reviewed by two sub-agents (back end, front end) on 2026-12-01; their fixes are folded in. This is step 3 of the map upgrade (`specs/layer2-impact.md`, section 11) and closes section 10, item 4 (cropland source).
 
 ## 1. Goal
 

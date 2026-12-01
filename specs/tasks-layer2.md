@@ -40,7 +40,7 @@ Commit and push after each task.
 - [x] Step 2b: preprocessing script `python -m app.layer2.municipal_rain`: municipal quarterly rain % to data/processed/municipal_rain_quarterly.csv. 1 municipality (Kalayaan) has no value.
 - [x] Step 2c: new routes `/api/municipal_shapes` and `/api/municipal_map`, with new tests (1,642 shapes, codes match). Existing routes and tests unchanged.
 - [x] Step 2d: front end colours municipalities, yield labelled "province estimate", card rain labelled "province rainfall" (browser click-through done 2026-11-28).
-- [ ] Step 3 (optional): cropland mask. Source decided (ESA WorldCover 2021). Tasks: `specs/tasks-cropland-mask.md`.
+- [x] Step 3 (optional): cropland mask. Source decided (ESA WorldCover 2021). Built 2026-12-01: `specs/tasks-cropland-mask.md`.
 
 ## Year input (specs/layer2-impact.md, section 12; decided 2026-11-27, back end built)
 - [x] `layer1_for_year` in backend/app/api/forecast.py: live forecast, hindcast cut, 422 for climatology years and for years before 1997. Refactor `hindcast()` to use it, keeping its `observed_oni` merge.

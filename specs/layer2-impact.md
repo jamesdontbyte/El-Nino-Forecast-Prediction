@@ -359,7 +359,7 @@ Three steps, each its own task, committed and pushed separately.
   Plus 1 grey (Kalayaan) in every quarter.
 - Large gaps (up to about 175 points) come from dry-season quarters with a tiny normal (2 to 21 mm in Q1 on the west coast of Luzon, for example Olongapo and Zambales towns): a few mm gives 200-400%. These are all green either way. `nearest` municipalities have a median gap of 4.7 points against 4.0 for `inside`, so the fallback is not worse.
 
-**Step 3, cropland mask (planned 2026-12-01):** colour only farmland inside each municipality. Source: ESA WorldCover 2021 (cropland class), preprocessed once into about 1 km farmland squares per municipality and served by `GET /api/cropland`. Visual only: rain, yield and simulation numbers do not change. Plan: `specs/cropland-mask.md`.
+**Step 3, cropland mask (built 2026-12-01):** colour only farmland inside each municipality. Source: ESA WorldCover 2021 (cropland class), preprocessed once into about 1 km farmland squares per municipality and served by `GET /api/cropland`. Visual only: rain, yield and simulation numbers do not change. Plan: `specs/cropland-mask.md`.
 
 ## 12. Year input (decided 2026-11-27, back end built)
 
