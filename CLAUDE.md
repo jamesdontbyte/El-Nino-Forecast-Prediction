@@ -54,5 +54,6 @@ Details for each layer are in specs/requirements.md.
 - Before starting the API, run `python -m app.layer1_forecast.train` from backend/ so the saved model exists (saved_models/ is gitignored).
 - Before starting the API, also run `python -m app.layer2.train` from backend/ so the Layer 2 models and the per-year hindcast models exist (about 30 seconds).
 - Before starting the API, also run `python -m app.layer2.municipal_rain` from backend/ so the municipal map data exists (about a minute; needs the CHIRPS grid files in data/raw/philippines/chirps_grid/ and chirps_chc/).
+- Before starting the API, also run `python -m app.layer2.cropland` from backend/ so the cropland mask exists (downloads about 313 MB of ESA WorldCover tiles into data/raw/worldcover/ the first time). Without it, the map colours whole municipalities.
 - Front end (once it exists): run the type check, the linter, and the build.
 - Report any failing check. Do not hide it.
