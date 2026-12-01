@@ -38,7 +38,7 @@ New module `backend/app/layer2/cropland.py`, run with `python -m app.layer2.crop
    - The georeference tags are read from the full-size frame (frame 0). Their pixel size is the 10 m one, so the 80 m pixel size is worked out as 3° / the overview width. The overview is picked by its width (4,500), not by its position in the file.
    - Cells are anchored to the tile corner. 0.01° is exactly 15 pixels at 80 m (0.02° is 30), so a tile is a whole number of cells and no cell crosses a tile edge. The script asserts this. Counting is a numpy reshape-and-sum.
 3. A cell is farmland if cropland is at least a set share of its land (threshold: decision D3, proposed 25%).
-4. Each farmland cell goes to the municipality that holds its centre, using `pixels_inside` from `grid_rain.py` (the same rule as CHIRPS squares in `municipal_rain`; it already handles holes and MultiPolygons). For speed, only farmland cell centres are tested, and only those inside each municipality's bounding box. A cell goes to the first municipality that contains it, so a centre exactly on a border is never counted twice. Cells whose centre is in no municipality are dropped.
+4. Each farmland cell goes to the municipality that holds its centre, using `pixels_inside` from `grid_rain.py` (the same rule as CHIRPS squares in `municipal_rain`; it already handles holes and MultiPolygons). For speed, only the cell centres inside each municipality's bounding box are tested (all of them, because `pixels_inside` takes a grid, not a list of points; non-farmland cells are then dropped, so the output is the same). A cell goes to the first municipality that contains it, so a centre exactly on a border is never counted twice. Cells whose centre is in no municipality are dropped.
 5. Neighbouring farmland cells in the same row and the same municipality are joined into one rectangle. Each municipality becomes one GeoJSON feature: a MultiPolygon of its rectangles, property `adm3_psgc` only. Coordinates have 2 decimals (enough for a 0.01° grid).
 6. Write `data/processed/cropland_mask.geojson` (gitignored and not committed, decided by the user 2026-12-01, so anyone running the app runs this script first; the raw tiles are gitignored too, under `data/`) and print a summary: farmland cells, rectangles, municipalities with no farmland, file size raw and gzipped.
 
@@ -63,7 +63,7 @@ Cells are squares, so farmland edges look blocky at close zoom and can spill up 
 
 Budget: at most 150 KB gzipped for `/api/cropland` (the municipal shapes are 619 KB, the municipal map 11 KB).
 
-Estimate from the one test tile (N12E123, 6.5% cropland): 0.01° cells with a 25% threshold give 1,429 farmland cells joined into 434 rectangles; 0.02° cells give 105 rectangles. Central Luzon and Mindanao have far more cropland, so the whole country is roughly 10,000 to 20,000 rectangles at 0.01°. This is a guess. The script measures the real size; if it is over budget, use 0.02° cells.
+Measured 2026-12-01 (0.01° cells, 25% threshold): 35,714 farmland cells inside a municipality (40,032 in the tiles; the rest have their centre outside every municipality and are dropped), joined into 11,893 rectangles in 1,232 features; 410 municipalities have no farmland. File size 1,023 KB raw, 131 KB gzipped, so within budget and D2 stays at 0.01°. Run time 396 s the first time (almost all of it the 313 MB download), 4 s once the tiles are on disk. Sanity check: Nueva Ecija's municipalities together are 44.8% cropland by land area.
 
 ## 5. Edge cases
 
